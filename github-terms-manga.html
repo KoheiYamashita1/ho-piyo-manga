@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生のやさしい GitHub 教室 第1話「コミット・プッシュ・PR ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(26px, 5vw, 40px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+  .sfx { font-weight: 900; font-size: 22px; color: var(--accent); letter-spacing: .1em; transform: rotate(-6deg); display: inline-block; margin: 0 8px; text-shadow: 2px 2px 0 #fff, 3px 3px 0 var(--ink); }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .glossary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .term { border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; background: #fff; font-size: 13.5px; }
+  .term h4 { margin: 0 0 2px; font-size: 15px; }
+  .term .tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--soft); margin-left: 4px; }
+  .term.main { border-color: var(--cisco); background: #f0faff; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+  pre.term-out .c-ours { color: #80cbc4; }
+  pre.term-out .c-theirs { color: #f48fb1; }
+  pre.term-out .c-mark { color: #ffd54f; font-weight: 700; }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この動作を"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .sd-cont { text-align: center; font-size: 12px; color: #777; font-weight: 700; margin: 2px 0; }
+  .sd-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sd-split .sd { border: 1.5px dotted #bbb; border-radius: 10px; }
+  .sd-split .cap { font-size: 12px; font-weight: 800; text-align: center; margin-top: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- コミットグラフ SVG ---------- */
+  .graph { width: 100%; height: auto; display: block; }
+  .graph text { font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .q .sd { margin: 6px 0; }
+  .st.ask { background: #fff; border-style: dashed; }
+  .act.ask .verb { color: #1e88e5; font-size: 26px; }
+  .act.ask .verb::before { content: "この動作は？"; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示（<html class="m">。UA 判定または幅 640px 以下で付与） ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+  .graph-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .scroll-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 24px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .glossary, .m .modes, .m .sd-split { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+  .m .term { font-size: 13.5px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m .graph { min-width: 560px; }
+  .m .scroll-hint { display: block; font-size: 11px; color: #888; text-align: right; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+
+    <!-- コミットグラフ用の矢じり -->
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#222"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="はじめの一歩">
+  <!-- ===== タイトル ===== -->
+  <header class="title">
+    <div class="series">ホー先生のやさしい GitHub 教室　第1話</div>
+    <h1>コミット・プッシュ・PR ってなに？
+      <small>〜「丸が状態、矢印が動作」で覚える GitHub 用語〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>原作：Git / GitHub の一般的な仕組み（公式ドキュメントの用語定義に準拠）をもとに、AI エージェントと複数人で開発を始めた人向けに解説漫画の台本として構成したものです。</div>
+  </header>
+
+  <!-- ===== 登場人物 ===== -->
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>チーム開発歴 20 年のフクロウ。用語を必ず身近な例えに置きかえてから説明する。口ぐせは「<b>丸が“状態”、矢印が“動作”じゃよ</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>先週チームの GitHub に招待されたばかりのひよこ。AI エージェントに作業を頼んだら、知らない用語で返事が来て固まっている。「なんで？」「それってつまり？」が止まらない。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>AI エージェントが何か言ってる…</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">ある日の午後。ピヨは AI エージェントにログイン画面の修正を頼んだ。</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ AI エージェントが「修正しました。<b>新しいブランチ</b>で<b>コミット</b>して <b>origin に push</b> して、<b>PR</b> を作りますね」って言うんです。……日本語なのに、ひとつもわかりません！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ほっほっ。最初はみんなそうじゃ。GitHub の用語はたくさんあるように見えるが、実は<em>「ファイルがいまどこに、どんな状態であるか」</em>と<em>「その状態を次に進める動作の名前」</em>の 2 種類しかないんじゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：丸が“状態”、矢印が“動作”じゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">全体マップ：AI エージェントのひとことを、丸と矢印にすると…</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">✏️</span><b>変更した</b><small>まだ保存しただけ<br>（PC の中）</small></div>
+          <div class="act"><div class="verb">ステージする</div><div class="ar"></div><code>git add</code></div>
+          <div class="st stage"><span class="ic">📦</span><b>記録の候補</b><small>次の記録に<br>入れると決めた</small></div>
+          <div class="act"><div class="verb">コミットする</div><div class="ar"></div><code>git commit</code></div>
+          <div class="st local"><span class="ic">📸</span><b>履歴に記録</b><small>PC の履歴に<br>残った</small></div>
+        </div>
+        <div class="sd-cont">↓ ここからチームとのやりとり ↓</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">📸</span><b>履歴に記録</b><small>（自分の PC だけ）</small></div>
+          <div class="act"><div class="verb">プッシュする</div><div class="ar"></div><code>git push</code></div>
+          <div class="st remote"><span class="ic">☁️</span><b>GitHub に到着</b><small>リモートに<br>載った</small></div>
+          <div class="act"><div class="verb">PR を出す</div><div class="ar"></div><div class="say">GitHub の画面<br>や <code>gh pr create</code></div></div>
+          <div class="st pr"><span class="ic">🙋</span><b>レビュー待ち</b><small>「取り込んで<br>ください」</small></div>
+          <div class="act"><div class="verb">マージする</div><div class="ar"></div><div class="say">Merge ボタン</div></div>
+          <div class="st goal"><span class="ic">🎉</span><b>main に入った</b><small>みんなの<br>正式版になった</small></div>
+        </div>
+        <div class="legend">
+          <span style="--dot:var(--c-work)">PC の作業中ファイル</span>
+          <span style="--dot:var(--c-stage)">記録の候補（ステージ）</span>
+          <span style="--dot:var(--c-local)">PC のリポジトリ</span>
+          <span style="--dot:var(--c-remote)">GitHub（リモート）</span>
+          <span style="--dot:var(--c-pr)">プルリクエスト</span>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">わっ、AI エージェントのひとことって、この矢印を<em>ぜんぶ一気に進める</em>って意味だったんですね！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そのとおり。今日はこの地図の丸と矢印を、ひとつずつ歩いていくぞい。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>Git と GitHub、リポジトリとクローン</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">そもそも「Git」と「GitHub」って同じものですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">別物じゃ。<b>Git</b> は自分の PC で動く「変更の記録係」の道具。ゲームでいえば<em>セーブ機能</em>じゃな。<b>GitHub</b> は、その記録をインターネット上に置いてみんなで共有する<em>サービス（置き場所）</em>じゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そして、記録をつけているプロジェクトのまとまりを<b>リポジトリ</b>（略してリポ）と呼ぶ。「フォルダ＋そのフォルダのセーブデータ全部」と思えばよい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">用語カード：まずはこの 4 つ</div>
+        <div class="glossary">
+          <div class="term main"><h4>Git<span class="tag">道具</span></h4>ファイルの変更履歴を記録・管理するソフト。PC の中で動く。ネットがなくても使える。</div>
+          <div class="term main"><h4>GitHub<span class="tag">サービス</span></h4>Git のリポジトリをネット上に置いて共有するサービス。PR やレビューなど、チーム作業の機能を足している。</div>
+          <div class="term"><h4>リポジトリ<span class="tag">場所</span></h4>プロジェクトのファイルと、その全履歴をまとめたもの。中に隠しフォルダ <code>.git</code> があり、ここに履歴が入っている。</div>
+          <div class="term"><h4>クローン<span class="tag">動作</span></h4>GitHub 上のリポジトリを、<em>履歴ごと丸ごと</em>自分の PC にコピーすること。</div>
+        </div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：クローン</div>
+        <div class="sd">
+          <div class="st remote"><span class="ic">☁️</span><b>GitHub だけ</b><small>PC には<br>まだない</small></div>
+          <div class="act"><div class="verb">クローンする</div><div class="ar"></div><code>git clone &lt;URL&gt;</code></div>
+          <div class="st local"><span class="ic">💻</span><b>PC にもある</b><small>ファイル＋<br>全履歴</small></div>
+        </div>
+        <div class="note">クローンした PC 側のリポジトリを<b>ローカルリポジトリ</b>、GitHub 側を<b>リモートリポジトリ</b>と呼びます（第3幕で詳しく）。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">つまり、Git はセーブ機能、GitHub はセーブデータの共有置き場。クローンは「共有置き場からセーブデータごと持ってくる」ことですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>ステージとコミット ― 記念写真を撮る</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">ファイルを編集して保存（Ctrl+S）したら、それでもう記録されてるんじゃないんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこが最初のつまずきポイントじゃ。<b>ファイルを保存しただけでは、Git の履歴には何も残っておらん</b>。Git に「ここを記録して」と頼む動作が別にあるんじゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><em>記念写真</em>で考えてみよう。写りたい人を撮影台（ステージ）に並ばせるのが<b>ステージする（git add）</b>。シャッターを押して 1 枚の写真として残すのが<b>コミットする（git commit）</b>じゃ。写真の裏には「いつ・誰が・何を撮ったか」のメモ（<b>コミットメッセージ</b>）を書く。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：ステージとコミット</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">✏️</span><b>変更あり</b><small>作業ツリー<br>（保存しただけ）</small></div>
+          <div class="act"><div class="verb">ステージする</div><div class="ar"></div><code>git add ファイル名</code><div class="say">撮影台に並べる</div></div>
+          <div class="st stage"><span class="ic">📦</span><b>ステージ済み</b><small>ステージング<br>エリア</small></div>
+          <div class="act"><div class="verb">コミットする</div><div class="ar"></div><code>git commit -m "説明"</code><div class="say">シャッターを押す</div></div>
+          <div class="st local"><span class="ic">📸</span><b>コミット済み</b><small>ローカル<br>リポジトリ</small></div>
+        </div>
+        <div class="note">今どの丸にいるかは <code>git status</code> で確認できます。赤字＝変更あり（未ステージ）、緑字＝ステージ済み、と表示されるのが一般的です。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">なんでわざわざ 2 段階なんですか？ いきなりシャッターでいいのに。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">10 個のファイルをいじっても、「ログイン画面の修正に使った 3 つ」と「ついでに直した誤字 1 つ」は別の写真にしたいじゃろ？ 撮影台に<em>誰を並べるか選べる</em>から、意味のまとまりごとに記録を分けられるんじゃ。</div>
+      </div>
+
+      <span class="koma" style="position:static;display:inline-block;margin-top:6px">4コマ目</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">コミットを重ねると、写真が 1 列のアルバムになる。1 枚ずつに <b>コミット ID（ハッシュ）</b>という英数字の名前が自動で付くから、「a1b2c3d の時点に戻りたい」と言えるわけじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">コミットの列 ＝ 写真アルバム（丸が 1 回のコミット）</div>
+        <div class="graph-wrap"><svg class="graph" viewBox="0 0 620 150" role="img" aria-label="コミットが左から右へ並ぶ図">
+          <line x1="60" y1="80" x2="520" y2="80" stroke="#222" stroke-width="4"/>
+          <g font-size="13" text-anchor="middle">
+            <circle cx="70" cy="80" r="20" fill="#e8f5e9" stroke="#222" stroke-width="3"/><text x="70" y="85" font-weight="700">①</text>
+            <text x="70" y="122">プロジェクト作成</text><text x="70" y="140" fill="#777" font-size="11">3f9e1a2</text>
+            <circle cx="220" cy="80" r="20" fill="#e8f5e9" stroke="#222" stroke-width="3"/><text x="220" y="85" font-weight="700">②</text>
+            <text x="220" y="122">トップ画面を追加</text><text x="220" y="140" fill="#777" font-size="11">8c04d77</text>
+            <circle cx="370" cy="80" r="20" fill="#e8f5e9" stroke="#222" stroke-width="3"/><text x="370" y="85" font-weight="700">③</text>
+            <text x="370" y="122">誤字を修正</text><text x="370" y="140" fill="#777" font-size="11">b51c0e9</text>
+            <circle cx="520" cy="80" r="20" fill="#c8e6c9" stroke="#2e7d32" stroke-width="4"/><text x="520" y="85" font-weight="700">④</text>
+            <text x="520" y="122">ログイン画面を修正</text><text x="520" y="140" fill="#777" font-size="11">a1b2c3d</text>
+          </g>
+          <g font-size="12" font-weight="700">
+            <rect x="482" y="12" width="76" height="24" rx="5" fill="#ffd84d" stroke="#222" stroke-width="2"/>
+            <text x="520" y="29" text-anchor="middle">main</text>
+            <line x1="520" y1="36" x2="520" y2="56" stroke="#222" stroke-width="2" marker-end="url(#arrowhead)"/>
+            <text x="476" y="29" fill="#c62828" text-anchor="end">HEAD →</text>
+          </g>
+          <text x="240" y="30" font-size="12" fill="#555" text-anchor="middle">古い ─────── 時間 ──────→ 新しい</text>
+        </svg></div>
+        <div class="scroll-hint">← 図は横にスクロールできます →</div>
+        <div class="note"><b>HEAD</b> は「今あなたがアルバムのどこを開いているか」のしおり。ふだんは今いるブランチ（ここでは main）の最新コミットを指しています。ID は例です。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">コミットしたら、チームのみんなにも見えるんですよね！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">そこがよくある誤解じゃ！ コミットはまだ「自分の PC のアルバム」に貼っただけ。みんなには見えておらんぞ。</div>
+      </div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble"><span class="sfx">ガーン！</span> まとめると、add で撮影台に並べて、commit でシャッター。でもアルバムはまだ自分の机の上……ってことか。</div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="チームとやりとり">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>チームとやりとりする</b><small>第3幕 プッシュ／第4幕 フェッチとプル／第5幕 ブランチ</small></div>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>リモート・origin・プッシュ ― 掲示板に貼り出す</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">じゃあ、みんなに見せるにはどうするんですか？ AI が言ってた「origin に push」ってやつ？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そうじゃ。自分の机のアルバムに対して、職員室の<em>共有掲示板</em>があると思っておくれ。この共有の置き場が<b>リモート（リモートリポジトリ）</b>。GitHub 上にあるリポジトリのことじゃな。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>origin</b> は、そのリモートに付けた<em>あだ名</em>じゃ。クローンすると、クローン元に自動で「origin」という名前が付く。毎回長い URL を打たずに済むようにな。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">2 つの置き場：ローカルとリモート</div>
+        <div class="modes">
+          <div class="mode opt-a">
+            <h4>💻 ローカルリポジトリ <span class="eq">自分の机</span></h4>
+            自分の PC の中。コミットはまずここに積まれる。ネットがなくても作業できるが、ほかの人からは見えない。
+          </div>
+          <div class="mode opt-b">
+            <h4>☁️ リモートリポジトリ <span class="eq">共有掲示板</span></h4>
+            GitHub 上。チーム全員と AI エージェントが見る場所。既定の名前は <code>origin</code>。<code>git remote -v</code> で URL を確認できる。
+          </div>
+        </div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：プッシュ</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">📸</span><b>PC だけ</b><small>コミット済み<br>まだ非公開</small></div>
+          <div class="act"><div class="verb">プッシュする</div><div class="ar"></div><code>git push origin ブランチ名</code><div class="say">掲示板に貼り出す</div></div>
+          <div class="st remote"><span class="ic">☁️</span><b>GitHub に載った</b><small>チームから<br>見える</small></div>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">あれ、さっき push したら <code>rejected</code> って赤い文字が出て断られました……。壊しちゃった？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">壊れてはおらん。<em>掲示板に、ピヨがまだ見ていない新しい写真がすでに貼られていた</em>から、Git が「上書きして消しちゃう前に、まず最新を取りに来なさい」と止めてくれたんじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：プッシュが断られるとき</div>
+        <div class="sd">
+          <div class="st bad"><span class="ic">🙅</span><b>相手が先に push</b><small>リモートの方が<br>新しい</small></div>
+          <div class="act red"><div class="verb">プッシュ拒否</div><div class="ar"></div><div class="say">non-fast-forward<br>(rejected)</div></div>
+          <div class="st work"><span class="ic">🔄</span><b>先に取り込む</b><small>pull で最新を<br>取り込む</small></div>
+          <div class="act"><div class="verb">もう一度プッシュ</div><div class="ar"></div><code>git push</code></div>
+          <div class="st remote"><span class="ic">☁️</span><b>載った</b><small>両方の変更が<br>そろった</small></div>
+        </div>
+        <div class="note">ここで <code>git push --force</code>（強制プッシュ）を使うと、ほかの人のコミットを消してしまうことがあります。共有ブランチでは使わないのが原則です。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">リモートは共有掲示板、origin はそのあだ名、push は自分の写真を掲示板に貼り出すこと。断られたら、まず掲示板の最新を見に行く！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>フェッチとプル ― 掲示板の新着を持ち帰る</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">じゃあ、掲示板の最新を自分の机に持ってくるのは？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">2 つのやり方がある。<b>フェッチ（fetch）</b>は、掲示板の新着を<em>コピーして持ち帰るだけ</em>。自分のアルバムにはまだ貼らない。<b>プル（pull）</b>は、持ち帰った新着を<em>自分のアルバムにも貼り込む</em>ところまでやる。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：フェッチ → マージ（＝ プル）</div>
+        <div class="sd">
+          <div class="st remote"><span class="ic">☁️</span><b>掲示板に新着</b><small>同僚や AI が<br>push した</small></div>
+          <div class="act"><div class="verb">フェッチする</div><div class="ar"></div><code>git fetch</code><div class="say">新着を持ち帰る<br>（見るだけ）</div></div>
+          <div class="st stage"><span class="ic">👀</span><b>情報だけ届く</b><small><code>origin/main</code><br>だけ更新</small></div>
+          <div class="act"><div class="verb">マージする</div><div class="ar"></div><code>git merge</code><div class="say">自分のアルバムに貼る</div></div>
+          <div class="st local"><span class="ic">📗</span><b>手元も最新</b><small><code>main</code> に<br>反映された</small></div>
+        </div>
+        <div class="sd-cont">↑ この 2 つの矢印を 1 回でやるのが <code>git pull</code> ↑</div>
+        <div class="note"><code>origin/main</code> は「最後に見たときの掲示板の main」を手元に写したもの（リモート追跡ブランチ）。<code>git pull</code> は既定では fetch＋merge ですが、設定（<code>pull.rebase</code>）によっては fetch＋rebase になります。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">どっちを使えばいいんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ふだんは<b>作業を始める前に pull</b>、と覚えておけば大丈夫じゃ。「何が変わったか先に見てから決めたい」ときは fetch。AI エージェントにも「始める前に最新を pull して」と一言そえるとよいぞ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：push / fetch / pull</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>動作</th><th>向き</th><th>例え</th><th class="hero">手元のファイルは変わる？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">プッシュ <code>push</code></th><td>PC → GitHub</td><td>掲示板に貼り出す</td><td class="hero">変わらない（相手側が変わる）</td></tr>
+            <tr><th scope="row">フェッチ <code>fetch</code></th><td>GitHub → PC</td><td>新着をコピーして持ち帰る</td><td class="hero">変わらない（<code>origin/…</code> だけ更新）</td></tr>
+            <tr><th scope="row">プル <code>pull</code></th><td>GitHub → PC</td><td>持ち帰って自分のアルバムに貼る</td><td class="hero">変わる</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">fetch は「持ち帰って見るだけ」、pull は「持ち帰って貼るまで」。push の反対向きが pull ってことですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>ブランチ ― 下書き用のパラレルワールド</div>
+    <div class="panel">
+      <span class="koma">7コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">AI エージェントが「新しいブランチで」って言ってたのは？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>ブランチ</b>は「枝」という意味じゃ。アルバムの途中から<em>枝分かれした別のページ列</em>を作れる。本番の <b>main</b>（正式版）はそのままに、枝の上で好きなだけ試せる。うまくいったら本流に合流させればよい。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">料理でいえば、お店の看板メニューのレシピ（main）はいじらず、<em>試作用のレシピノート</em>を別に作るようなもんじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：ブランチを作って移る</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">🏠</span><b>main にいる</b><small>正式版の上</small></div>
+          <div class="act"><div class="verb">ブランチを切る</div><div class="ar"></div><code>git switch -c fix/login</code><div class="say">枝を作って<br>そこへ移る</div></div>
+          <div class="st work"><span class="ic">🌿</span><b>fix/login</b><small>main には<br>影響しない</small></div>
+          <div class="act"><div class="verb">ブランチを切り替える</div><div class="ar"></div><code>git switch main</code></div>
+          <div class="st local"><span class="ic">🏠</span><b>main に戻る</b><small>ファイルも<br>main の中身に</small></div>
+        </div>
+        <div class="note">「ブランチを切る」は「ブランチを作る」の業界の言い方。古い書き方では <code>git checkout -b</code> / <code>git checkout</code> も同じ意味で使われます。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">コミットグラフ：main から fix/login が枝分かれ</div>
+        <div class="graph-wrap"><svg class="graph" viewBox="0 0 620 190" role="img" aria-label="main から fix/login ブランチが分かれる図">
+          <line x1="60" y1="60" x2="560" y2="60" stroke="#222" stroke-width="4"/>
+          <path d="M220 60 C 270 60, 270 140, 320 140 L 450 140" stroke="#43a047" stroke-width="4" fill="none"/>
+          <g font-size="12" text-anchor="middle" font-weight="700">
+            <circle cx="70" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="70" y="65">A</text>
+            <circle cx="220" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="220" y="65">B</text>
+            <circle cx="400" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="400" y="65">C</text>
+            <circle cx="320" cy="140" r="18" fill="#e8f5e9" stroke="#2e7d32" stroke-width="3"/><text x="320" y="145">D</text>
+            <circle cx="450" cy="140" r="18" fill="#e8f5e9" stroke="#2e7d32" stroke-width="3"/><text x="450" y="145">E</text>
+          </g>
+          <g font-size="12" font-weight="700">
+            <rect x="420" y="16" width="60" height="22" rx="5" fill="#ffd84d" stroke="#222" stroke-width="2"/><text x="450" y="32" text-anchor="middle">main</text>
+            <line x1="430" y1="38" x2="412" y2="46" stroke="#222" stroke-width="2" marker-end="url(#arrowhead)"/>
+            <rect x="480" y="128" width="84" height="24" rx="5" fill="#c8e6c9" stroke="#2e7d32" stroke-width="2"/><text x="522" y="145" text-anchor="middle">fix/login</text>
+            <line x1="480" y1="140" x2="472" y2="140" stroke="#2e7d32" stroke-width="2"/>
+            <text x="522" y="176" text-anchor="middle" fill="#c62828">↑ HEAD（今ここ）</text>
+          </g>
+          <g font-size="11" fill="#555">
+            <text x="400" y="96" text-anchor="middle">同僚が main に追加</text>
+            <text x="385" y="178" text-anchor="middle">ピヨ（AI）がログイン画面を修正</text>
+          </g>
+        </svg></div>
+        <div class="scroll-hint">← 図は横にスクロールできます →</div>
+        <div class="note">ブランチの正体は「ある特定のコミットを指す名札」です。コミットすると、今いるブランチの名札だけが新しいコミットへ進みます。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">ブランチは試作用のレシピノート。main を汚さずに作業できるから、AI エージェントもまず枝を作ってたんだ！</div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="PR と合流">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>PR を出して、合流させる</b><small>第6幕 プルリクエスト／第7幕 マージとコンフリクト／第8幕 AI と複数人の作法／まとめ</small></div>
+
+  <!-- ===== 第6幕 ===== -->
+  <section class="chapter" id="ch6">
+    <div class="chapter-head"><span>第6幕</span>プルリクエスト（PR）― 「取り込んでください」のお願い状</div>
+    <div class="panel">
+      <span class="koma">8コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">いよいよ PR です！ さっき習った pull と関係あるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">名前の由来はつながっておる。<b>プルリクエスト（Pull Request, PR）</b>は「私のブランチの変更を、main に<em>取り込んで（pull して）ください</em>」という<b>お願い（リクエスト）</b>じゃ。ただし PR は Git のコマンドではなく、<em>GitHub の機能</em>じゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">会社の<em>稟議書</em>を思い出すとよい。「こう変えたいです」と変更点をまとめて出し、上司や同僚がハンコ（承認）を押したら正式に採用される。PR の画面には、変更の差分（diff）、コメント欄、自動テストの結果がまとめて並ぶんじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：PR の一生</div>
+        <div class="sd">
+          <div class="st remote"><span class="ic">🌿</span><b>push 済み</b><small>GitHub に<br>fix/login</small></div>
+          <div class="act"><div class="verb">PR を出す</div><div class="ar"></div><div class="say">Open / Create<br>pull request</div></div>
+          <div class="st pr"><span class="ic">🔍</span><b>レビュー中</b><small>コメント・修正の<br>やりとり</small></div>
+          <div class="act"><div class="verb">承認する</div><div class="ar"></div><div class="say">Approve</div></div>
+          <div class="st pr"><span class="ic">✅</span><b>承認済み</b><small>テストも通った</small></div>
+          <div class="act"><div class="verb">マージする</div><div class="ar"></div><div class="say">Merge pull<br>request</div></div>
+          <div class="st goal"><span class="ic">🎉</span><b>main に入った</b><small>PR は<br>Merged に</small></div>
+        </div>
+        <div class="sd-split" style="margin-top:8px">
+          <div>
+            <div class="sd">
+              <div class="st pr"><span class="ic">🔍</span><b>レビュー中</b></div>
+              <div class="act"><div class="verb">追加で push</div><div class="ar"></div><code>git push</code><div class="say">同じブランチに<br>push すれば PR に反映</div></div>
+              <div class="st pr"><span class="ic">🔍</span><b>レビュー中</b><small>（直した版）</small></div>
+            </div>
+            <div class="cap">指摘を直すときは、PR を作り直さなくてよい</div>
+          </div>
+          <div>
+            <div class="sd">
+              <div class="st pr"><span class="ic">🔍</span><b>レビュー中</b></div>
+              <div class="act red"><div class="verb">クローズする</div><div class="ar"></div><div class="say">Close<br>pull request</div></div>
+              <div class="st bad"><span class="ic">🚪</span><b>見送り</b><small>マージせず終了<br>ブランチは残る</small></div>
+            </div>
+            <div class="cap">見送るときは、マージせずに閉じる</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">AI エージェントが作った PR でも、人がレビューするんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">むしろ<b>AI が書いたものこそ人の目を通す</b>のが大事じゃ。PR は「AI と人の間の関所」になる。まだ途中の段階なら <b>Draft（下書き）PR</b> にしておけば、「まだマージしないで」という合図にもなるぞ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">PR の画面で出会う用語</div>
+        <div class="glossary">
+          <div class="term"><h4>base / compare<span class="tag">画面</span></h4>base は取り込み先（たいてい main）、compare は取り込みたいブランチ（fix/login）。</div>
+          <div class="term"><h4>差分（diff）<span class="tag">画面</span></h4>Files changed タブ。緑の <code>+</code> が追加行、赤の <code>-</code> が削除行。</div>
+          <div class="term"><h4>レビュー<span class="tag">動作</span></h4>変更を読んでコメントすること。結果は Comment / Approve（承認）/ Request changes（修正依頼）。</div>
+          <div class="term"><h4>チェック（CI）<span class="tag">自動</span></h4>PR ごとに自動テストを走らせる仕組み。GitHub では GitHub Actions が代表。緑のチェックなら合格。</div>
+          <div class="term"><h4>Draft PR<span class="tag">状態</span></h4>作業中の PR。「Ready for review」を押すまでマージできない。</div>
+          <div class="term"><h4>フォーク<span class="tag">動作</span></h4>他人のリポジトリを自分のアカウントに丸ごと複製すること。書き込み権限がない OSS に PR を出すときに使う。</div>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">PR は「main に取り込んでください」という稟議書。GitHub の機能で、レビューとテストの関所になる。git pull とは名前が似てるだけで別物ですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第7幕 ===== -->
+  <section class="chapter" id="ch7">
+    <div class="chapter-head"><span>第7幕</span>マージとコンフリクト ― 同じ行を 2 人で書き換えたら？</div>
+    <div class="panel">
+      <span class="koma">9コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">マージって「合流」ですよね。枝と本流を、どうやって合わせるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>マージ</b>は 2 つのブランチの変更を 1 つにまとめること。<em>違うファイルや違う行</em>を変えていれば、Git が自動でうまく合わせてくれる。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">コミットグラフ：fix/login を main にマージ</div>
+        <div class="graph-wrap"><svg class="graph" viewBox="0 0 620 170" role="img" aria-label="fix/login ブランチが main に合流する図">
+          <line x1="60" y1="60" x2="540" y2="60" stroke="#222" stroke-width="4"/>
+          <path d="M200 60 C 245 60, 245 130, 290 130 L 400 130 C 450 130, 470 60, 530 60" stroke="#43a047" stroke-width="4" fill="none"/>
+          <g font-size="12" text-anchor="middle" font-weight="700">
+            <circle cx="70" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="70" y="65">A</text>
+            <circle cx="200" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="200" y="65">B</text>
+            <circle cx="360" cy="60" r="18" fill="#fff" stroke="#222" stroke-width="3"/><text x="360" y="65">C</text>
+            <circle cx="290" cy="130" r="18" fill="#e8f5e9" stroke="#2e7d32" stroke-width="3"/><text x="290" y="135">D</text>
+            <circle cx="400" cy="130" r="18" fill="#e8f5e9" stroke="#2e7d32" stroke-width="3"/><text x="400" y="135">E</text>
+            <circle cx="540" cy="60" r="22" fill="#c8e6c9" stroke="#2e7d32" stroke-width="4"/><text x="540" y="65">M</text>
+          </g>
+          <g font-size="12" font-weight="700">
+            <rect x="510" y="10" width="60" height="22" rx="5" fill="#ffd84d" stroke="#222" stroke-width="2"/><text x="540" y="26" text-anchor="middle">main</text>
+            <text x="540" y="108" text-anchor="middle" fill="#2e7d32">マージコミット</text>
+          </g>
+        </svg></div>
+        <div class="scroll-hint">← 図は横にスクロールできます →</div>
+        <div class="note">M は「C と E の両方を親に持つ」特別なコミット（マージコミット）。GitHub の PR では、ほかに Squash and merge（枝のコミットを 1 つにまとめて取り込む）や Rebase and merge（枝のコミットを main の先頭に付け直す）も選べます。</div>
+      </div>
+
+      <span class="koma" style="position:static;display:inline-block;margin-top:6px">10コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">でも、同僚とわたしが<em>同じファイルの同じ行</em>を別々に書き換えてたら？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">それが<b>コンフリクト（衝突）</b>じゃ。共有の献立表の「月曜の夕食」欄に、ひとりは「カレー」、もうひとりは「ラーメン」と書いたら、Git にはどっちが正しいか決められん。だから作業を止めて、<em>人に選んでもらう</em>んじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：マージとコンフリクト解決</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">🌿🌿</span><b>2 本の枝</b><small>それぞれに<br>変更あり</small></div>
+          <div class="act"><div class="verb">マージする</div><div class="ar"></div><code>git merge 枝名</code></div>
+          <div class="st bad"><span class="ic">💥</span><b>コンフリクト</b><small>同じ行を<br>別々に変更</small></div>
+          <div class="act"><div class="verb">解決する</div><div class="ar"></div><div class="say">ファイルを直して<br><code>git add</code></div></div>
+          <div class="st stage"><span class="ic">🩹</span><b>解決済み</b><small>どちらを残すか<br>人が決めた</small></div>
+          <div class="act"><div class="verb">コミットする</div><div class="ar"></div><code>git commit</code></div>
+          <div class="st goal"><span class="ic">🤝</span><b>合流完了</b><small>マージコミット<br>ができた</small></div>
+        </div>
+        <div class="sd-cont">（違う行だけを変えていれば、2 つ目の丸を飛ばして自動で「合流完了」へ進みます）</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">コンフリクトしたファイルの中身（見本）</div>
+<pre class="term-out"><span class="c-mark">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</span>
+<span class="c-ours">月曜の夕食: カレー        ← 自分（今いるブランチ）の内容</span>
+<span class="c-mark">=======</span>
+<span class="c-theirs">月曜の夕食: ラーメン      ← 取り込もうとした相手の内容</span>
+<span class="c-mark">&gt;&gt;&gt;&gt;&gt;&gt;&gt; fix/menu</span></pre>
+        <div class="note">記号の行（<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> <code>=======</code> <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>）を消して、残したい内容だけにしてから <code>git add</code> → <code>git commit</code> します。GitHub の PR 画面や Cursor などのエディターでも解決できます。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">マージは合流。同じ行がぶつかったらコンフリクトで、Git は止まって人に「どっち？」って聞いてくる。怖いエラーじゃなくて、相談の合図なんですね。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第8幕 ===== -->
+  <section class="chapter" id="ch8">
+    <div class="chapter-head"><span>第8幕</span>AI エージェント＋複数人でぶつからない作法</div>
+    <div class="panel">
+      <span class="koma">11コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">うちのチーム、5 人がそれぞれ AI エージェントを動かしてるんです。コンフリクトだらけになりませんか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">AI は手が速いから、ぶつかるのも速い。だからこそ、今日の丸と矢印を<em>決まった順番</em>で回すのが大事なんじゃ。1 つの作業を 1 周すると、こうなる。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">1 タスクの基本サイクル（人でも AI でも同じ）</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">🏠</span><b>main が最新</b></div>
+          <div class="act"><div class="verb">ブランチを切る</div><div class="ar"></div><code>git switch -c 枝名</code></div>
+          <div class="st work"><span class="ic">🌿</span><b>作業ブランチ</b></div>
+          <div class="act"><div class="verb">add &amp; commit</div><div class="ar"></div><div class="say">小さく何回も</div></div>
+          <div class="st local"><span class="ic">📸</span><b>コミット済み</b></div>
+        </div>
+        <div class="sd-cont">↓</div>
+        <div class="sd">
+          <div class="st local"><span class="ic">📸</span><b>コミット済み</b></div>
+          <div class="act"><div class="verb">プッシュする</div><div class="ar"></div><code>git push -u origin 枝名</code></div>
+          <div class="st remote"><span class="ic">☁️</span><b>GitHub に載った</b></div>
+          <div class="act"><div class="verb">PR を出す</div><div class="ar"></div><div class="say">人がレビュー</div></div>
+          <div class="st pr"><span class="ic">🔍</span><b>レビュー</b></div>
+          <div class="act"><div class="verb">マージ → pull</div><div class="ar"></div><code>git pull</code></div>
+          <div class="st goal"><span class="ic">🔁</span><b>main が最新</b><small>次のタスクへ</small></div>
+        </div>
+        <div class="note"><code>-u</code> は「このブランチの相方は origin の同名ブランチ」と覚えさせるオプション。2 回目からは <code>git push</code> だけで済みます。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">ぶつからないための手順</div>
+        <ol class="steps">
+          <li><b>始める前に main を pull</b>：古い main から枝を作ると、あとでコンフリクトしやすい。</li>
+          <li><b>1 タスク＝1 ブランチ＝1 PR</b>：AI エージェントごと、作業ごとに別の枝にする。同じブランチを 2 つのエージェントで同時にいじらない。</li>
+          <li><b>コミットは小さく、メッセージは具体的に</b>：「修正」ではなく「ログイン失敗時のエラー文言を変更」。あとで戻すときに助かる。</li>
+          <li><b>main へ直接 push しない</b>：GitHub の<b>ブランチ保護（branch protection / rulesets）</b>で「PR とレビュー必須」にできる。</li>
+          <li><b>PR は早めに小さく出す</b>：大きい PR ほどレビューが遅れ、その間に main が進んでコンフリクトが増える。</li>
+          <li><b>同時に複数のエージェントを動かすなら作業フォルダも分ける</b>：<code>git worktree</code> を使うと、1 つのリポジトリから別ブランチ用のフォルダを並べて作れる。</li>
+        </ol>
+      </div>
+
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">それから、これだけは約束じゃ。</div>
+      </div>
+      <div class="fig">
+        <div class="fig-title">やってはいけないこと</div>
+        <ul class="warn-list">
+          <li><b>パスワードや API キーをコミットしない</b>。一度 push すると履歴に残り、あとでファイルを消しても過去のコミットから読めてしまう。<code>.env</code> などは <code>.gitignore</code> に書いて Git の対象外にし、漏れたキーはすぐ無効化して作り直す。</li>
+          <li><b>共有ブランチで <code>git push --force</code> をしない</b>。ほかの人のコミットを消すおそれがある。どうしても必要なら <code>--force-with-lease</code> を使い、チームに声をかけてから。</li>
+          <li><b>AI エージェントの「コミット・プッシュしておきました」を鵜呑みにしない</b>。PR の差分（Files changed）を自分の目で確認する。</li>
+        </ul>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">AI エージェントのセリフ翻訳表</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>AI のセリフ</th><th class="hero">今どの丸からどの丸へ動いた？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「変更をステージしました」</th><td class="hero">変更あり → ステージ済み（まだ記録前）</td></tr>
+            <tr><th scope="row">「コミットしました」</th><td class="hero">ステージ済み → 自分の PC の履歴に記録（チームにはまだ見えない）</td></tr>
+            <tr><th scope="row">「origin に push しました」</th><td class="hero">PC の履歴 → GitHub に載った（チームから見える）</td></tr>
+            <tr><th scope="row">「PR を作成しました」</th><td class="hero">GitHub のブランチ → レビュー待ち（main にはまだ入っていない）</td></tr>
+            <tr><th scope="row">「main をプルしました」</th><td class="hero">GitHub の新着 → 手元の main に反映</td></tr>
+            <tr><th scope="row">「コンフリクトが発生しました」</th><td class="hero">マージ途中で停止。どちらを残すか人の判断待ち</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">始める前に pull、作業ごとにブランチ、小さくコミット、PR で人がチェック。秘密は絶対コミットしない！ これで AI と一緒でも安心です。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>Git</b> は PC で動くセーブ機能、<b>GitHub</b> はセーブデータをみんなで共有する置き場。<b>リポジトリ</b>はファイル＋全履歴。</li>
+      <li>ファイルを保存しただけでは記録されない。<b>add（ステージ）</b>で撮影台に並べ、<b>commit</b> でシャッター。</li>
+      <li>コミットしても<em>まだ自分の PC だけ</em>。<b>push</b> して初めて GitHub（<b>リモート</b>／あだ名は <b>origin</b>）に載る。</li>
+      <li><b>fetch</b> は新着を持ち帰って見るだけ、<b>pull</b> は持ち帰って自分のブランチに取り込むまで。</li>
+      <li><b>ブランチ</b>は main を汚さない試作用の枝。1 タスク＝1 ブランチ。</li>
+      <li><b>PR</b> は「main に取り込んでください」の稟議書。GitHub の機能で、レビューと自動テストの関所。</li>
+      <li><b>マージ</b>は合流。同じ行がぶつかると<b>コンフリクト</b>になり、人がどちらを残すか決める。</li>
+      <li>AI と複数人で使うなら：作業前に pull、main に直接 push しない、force push しない、秘密情報をコミットしない。</li>
+    </ol>
+    <div class="line teacher-line" style="margin-top:14px">
+      <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+      <div class="bubble">迷ったら <code>git status</code> で「今どの丸にいるか」を確かめて、次にどの矢印を進めたいかを考えるんじゃ。丸が“状態”、矢印が“動作”じゃよ。</div>
+    </div>
+    <div class="hanamaru">💮 はなまる！　―― 第1話 おしまい ――</div>
+  </section>
+
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、仕上げのテストじゃ。プロローグから第8幕まで、まんべんなく出すぞい。選んだ瞬間に答え合わせするから、まちがえたら解説のリンクから読み返すとよい。</div>
+      </div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">ど、どきどき……。丸が“状態”、矢印が“動作”……！</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <!-- Q1 -->
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">プロローグ・第1幕</span></div>
+      <div class="q-text">「Git」と「GitHub」の説明として正しいのはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">どちらも同じソフトの別名で、呼び方がちがうだけ</button>
+        <button type="button" class="choice" data-key="B" data-correct>Git は PC で動く履歴管理の道具、GitHub はその履歴をネット上で共有するサービス</button>
+        <button type="button" class="choice" data-key="C">GitHub は PC にインストールする道具で、Git はそのホームページ</button>
+        <button type="button" class="choice" data-key="D">Git はネットにつながっていないと一切使えない</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>Git は「セーブ機能」、GitHub は「セーブデータの共有置き場」じゃ。Git はネットがなくても PC の中だけで使えるぞ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第2幕・丸と矢印クイズ</span></div>
+      <div class="q-text">次の「？」の矢印にあてはまる動作はどれ？</div>
+      <div class="sd">
+        <div class="st stage"><span class="ic">📦</span><b>ステージ済み</b><small>撮影台に並んだ</small></div>
+        <div class="act ask"><div class="verb">？</div><div class="ar"></div></div>
+        <div class="st local"><span class="ic">📸</span><b>コミット済み</b><small>PC の履歴に<br>記録された</small></div>
+      </div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">プッシュする（<code>git push</code>）</button>
+        <button type="button" class="choice" data-key="B">クローンする（<code>git clone</code>）</button>
+        <button type="button" class="choice" data-key="C" data-correct>コミットする（<code>git commit</code>）</button>
+        <button type="button" class="choice" data-key="D">ステージする（<code>git add</code>）</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span><code>git add</code> で撮影台に並べ（ステージ）、<code>git commit</code> でシャッターを押して履歴に残す。この 2 段階じゃ。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">AI エージェントが「コミットしました」と言いました。この時点で、チームのほかの人は変更を見られる？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">見られる。コミットした瞬間に GitHub に届く</button>
+        <button type="button" class="choice" data-key="B" data-correct>まだ見られない。記録されたのは自分の PC のリポジトリだけ</button>
+        <button type="button" class="choice" data-key="C">main ブランチにいるときだけ見られる</button>
+        <button type="button" class="choice" data-key="D">PR を作らなくても、レビュー担当者にだけは見える</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>よくある誤解じゃ。コミットは「自分の机のアルバム」に貼っただけ。みんなに見せるには push が必要じゃよ。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第3幕・丸と矢印クイズ</span></div>
+      <div class="q-text">次の「？」の矢印にあてはまる動作はどれ？</div>
+      <div class="sd">
+        <div class="st local"><span class="ic">📸</span><b>PC だけ</b><small>コミット済み<br>まだ非公開</small></div>
+        <div class="act ask"><div class="verb">？</div><div class="ar"></div></div>
+        <div class="st remote"><span class="ic">☁️</span><b>GitHub に載った</b><small>チームから<br>見える</small></div>
+      </div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>プッシュする（<code>git push</code>）</button>
+        <button type="button" class="choice" data-key="B">プルする（<code>git pull</code>）</button>
+        <button type="button" class="choice" data-key="C">フェッチする（<code>git fetch</code>）</button>
+        <button type="button" class="choice" data-key="D">マージする（<code>git merge</code>）</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>PC → GitHub の向きはプッシュ（掲示板に貼り出す）。pull と fetch は GitHub → PC の逆向きじゃ。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第3幕</span></div>
+      <div class="q-text"><code>git push</code> したら <code>rejected</code>（拒否）と出ました。ほかの人が先に push していたようです。まずやるべきことは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A"><code>git push --force</code> で強制的に上書きする</button>
+        <button type="button" class="choice" data-key="B">リポジトリを消して、クローンからやり直す</button>
+        <button type="button" class="choice" data-key="C">何もしない。しばらく待てば自動で反映される</button>
+        <button type="button" class="choice" data-key="D" data-correct>pull でリモートの最新を取り込んでから、もう一度 push する</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>拒否は「掲示板に新着があるから先に見てきなさい」という合図じゃ。強制プッシュはほかの人のコミットを消すおそれがあるから、共有ブランチでは使わんこと。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q6 -->
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第4幕</span></div>
+      <div class="q-text"><code>git fetch</code> と <code>git pull</code> のちがいとして正しいのはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">fetch は PC → GitHub、pull は GitHub → PC</button>
+        <button type="button" class="choice" data-key="B" data-correct>fetch は新着を持ち帰るだけで手元のブランチは変わらない。pull は持ち帰って取り込むまでやる</button>
+        <button type="button" class="choice" data-key="C">fetch は GitHub の機能で、pull は Git の機能</button>
+        <button type="button" class="choice" data-key="D">中身は同じで、名前がちがうだけ</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>fetch は「見るだけ」で、更新されるのは <code>origin/main</code> などの写しだけ。pull はふだん fetch＋merge をまとめてやるコマンドじゃ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q7 -->
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第5幕・丸と矢印クイズ</span></div>
+      <div class="q-text">正式版の main には影響を与えずに修正を試したいので、作業用のブランチを新しく作って、そのブランチへ移りたい。下の図の「？」にあてはまるコマンドはどれ？<div class="note" style="margin-top:2px">※ <code>fix/login</code> は作業用ブランチの名前の例です（漫画でピヨが頼んだ「ログイン画面の修正」用）。</div></div>
+      <div class="sd">
+        <div class="st local"><span class="ic">🏠</span><b>main にいる</b><small>正式版の上</small></div>
+        <div class="act ask"><div class="verb">？</div><div class="ar"></div></div>
+        <div class="st work"><span class="ic">🌿</span><b>fix/login</b><small>新しい枝の上</small></div>
+      </div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A"><code>git clone fix/login</code></button>
+        <button type="button" class="choice" data-key="B"><code>git push fix/login</code></button>
+        <button type="button" class="choice" data-key="C" data-correct><code>git switch -c fix/login</code></button>
+        <button type="button" class="choice" data-key="D"><code>git commit fix/login</code></button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span><code>git switch -c 名前</code> で「ブランチを切って、そこへ移る」。試作用のレシピノートを作るイメージじゃ。古い書き方の <code>git checkout -b</code> でも同じことができる。<br><a href="#ch5">→ 第5幕を読み返す（2 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q8 -->
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第6幕</span></div>
+      <div class="q-text">PR のレビューで「ここを直して」とコメントが付きました。いちばん自然な対応は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">PR を閉じて、直した版で新しい PR を作り直す</button>
+        <button type="button" class="choice" data-key="B" data-correct>同じブランチで直してコミットし、push する（PR に自動で反映される）</button>
+        <button type="button" class="choice" data-key="C">main ブランチに直接 push して直す</button>
+        <button type="button" class="choice" data-key="D">GitHub の PR 画面では直せないので、口頭で伝える</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>PR は「ブランチ」にひも付いておる。同じブランチに push すれば、その PR の差分が更新されるんじゃ。作り直す必要はないぞ。<br><a href="#ch6">→ 第6幕を読み返す（3 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q9 -->
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第7幕</span></div>
+      <div class="q-text">コンフリクト（衝突）が起きるのは、どんなとき？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">2 人が別々のファイルを変更してマージしたとき</button>
+        <button type="button" class="choice" data-key="B">1 日に 10 回以上コミットしたとき</button>
+        <button type="button" class="choice" data-key="C">PR にレビューコメントが付いたとき</button>
+        <button type="button" class="choice" data-key="D" data-correct>2 つのブランチで同じファイルの同じ箇所を別々に書き換えて、マージしたとき</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>献立表の同じ欄に「カレー」と「ラーメン」が書かれた状態じゃな。別のファイルや別の行なら Git が自動で合わせてくれる。衝突したら人が残す方を選んで、add → commit じゃ。<br><a href="#ch7">→ 第7幕を読み返す（3 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q10 -->
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第8幕</span></div>
+      <div class="q-text">AI エージェントが、API キーの入った <code>.env</code> ファイルをコミットして push してしまいました。正しい対応はどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>そのキーをすぐ無効化して作り直し、<code>.env</code> を <code>.gitignore</code> に入れる</button>
+        <button type="button" class="choice" data-key="B"><code>.env</code> を削除するコミットをすれば、履歴からも消えるので安全</button>
+        <button type="button" class="choice" data-key="C">リポジトリが非公開なら、何もしなくてよい</button>
+        <button type="button" class="choice" data-key="D">ファイル名を変えて push し直せば問題ない</button>
+      </div>
+      <div class="feedback">
+        <div class="line teacher-line" style="width:100%;margin:0">
+          <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+          <div class="bubble"><span class="verdict"></span>一度 push したものは、ファイルを消しても過去のコミットから読めてしまう。漏れたキーは「もう使えないようにする」のがいちばん確実じゃ。そのうえで <code>.gitignore</code> で二度と記録されないようにする。<br><a href="#ch8">→ 第8幕を読み返す（3 ページ目）</a></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解</div>
+      <div class="msg"></div>
+      <ul class="r-miss"></ul>
+      <div><button type="button" class="quiz-reset">もう一度チャレンジ</button></div>
+    </div>
+  </section>
+
+  <!-- ===== 付録 ===== -->
+  <section class="appendix" id="appendix">
+    <h2>📘 付録：用語とコマンドの早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>ひとことで</th><th class="hero">コマンド・操作の例</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">リポジトリ</th><td>場所</td><td>ファイル＋全履歴のまとまり</td><td class="hero"><code>git init</code>（新規作成）</td></tr>
+        <tr><th scope="row">クローン</th><td>動作</td><td>GitHub のリポジトリを履歴ごと PC にコピー</td><td class="hero"><code>git clone URL</code></td></tr>
+        <tr><th scope="row">作業ツリー</th><td>状態</td><td>今編集しているファイルそのもの</td><td class="hero"><code>git status</code> で確認</td></tr>
+        <tr><th scope="row">ステージ</th><td>動作／状態</td><td>次のコミットに入れるものを選ぶ</td><td class="hero"><code>git add ファイル</code></td></tr>
+        <tr><th scope="row">コミット</th><td>動作／記録</td><td>変更を 1 枚の写真として履歴に残す</td><td class="hero"><code>git commit -m "説明"</code></td></tr>
+        <tr><th scope="row">HEAD</th><td>しおり</td><td>今開いているコミット（ふだんは今いるブランチの先頭）</td><td class="hero"><code>git log</code> で確認</td></tr>
+        <tr><th scope="row">リモート／origin</th><td>場所</td><td>GitHub 上のリポジトリ／その既定のあだ名</td><td class="hero"><code>git remote -v</code></td></tr>
+        <tr><th scope="row">プッシュ</th><td>動作</td><td>PC のコミットを GitHub に送る</td><td class="hero"><code>git push</code></td></tr>
+        <tr><th scope="row">フェッチ</th><td>動作</td><td>GitHub の新着を持ち帰るだけ</td><td class="hero"><code>git fetch</code></td></tr>
+        <tr><th scope="row">プル</th><td>動作</td><td>持ち帰って今のブランチに取り込む</td><td class="hero"><code>git pull</code></td></tr>
+        <tr><th scope="row">ブランチ</th><td>名札</td><td>枝分かれした作業の流れ</td><td class="hero"><code>git switch -c 名前</code> / <code>git branch</code></td></tr>
+        <tr><th scope="row">main</th><td>ブランチ</td><td>正式版の本流（古いリポジトリでは master のことも）</td><td class="hero">—</td></tr>
+        <tr><th scope="row">マージ</th><td>動作</td><td>2 つのブランチを合流させる</td><td class="hero"><code>git merge 名前</code> / PR の Merge ボタン</td></tr>
+        <tr><th scope="row">コンフリクト</th><td>状態</td><td>同じ箇所の変更がぶつかって自動で合わせられない</td><td class="hero">直して <code>git add</code> → <code>git commit</code></td></tr>
+        <tr><th scope="row">プルリクエスト（PR）</th><td>GitHub 機能</td><td>「取り込んでください」の依頼とレビューの場</td><td class="hero">GitHub 画面 / <code>gh pr create</code></td></tr>
+        <tr><th scope="row">レビュー</th><td>動作</td><td>PR を読んで承認・修正依頼・コメントする</td><td class="hero">Approve / Request changes</td></tr>
+        <tr><th scope="row">Issue</th><td>GitHub 機能</td><td>やること・バグ報告のチケット。PR と紐づけられる</td><td class="hero">PR 本文に <code>Closes #12</code></td></tr>
+        <tr><th scope="row">フォーク</th><td>動作</td><td>他人のリポジトリを自分のアカウントに複製</td><td class="hero">GitHub の Fork ボタン</td></tr>
+        <tr><th scope="row">リベース</th><td>動作</td><td>自分の枝の付け根を新しい main の先端へ付け直す</td><td class="hero"><code>git rebase main</code></td></tr>
+        <tr><th scope="row">スタッシュ</th><td>動作</td><td>作業途中の変更を一時的に退避</td><td class="hero"><code>git stash</code> / <code>git stash pop</code></td></tr>
+        <tr><th scope="row">リバート</th><td>動作</td><td>過去のコミットを打ち消す新しいコミットを作る（履歴は消さない）</td><td class="hero"><code>git revert ID</code></td></tr>
+        <tr><th scope="row">.gitignore</th><td>設定ファイル</td><td>Git に記録させないファイルの一覧</td><td class="hero"><code>.env</code> などを書く</td></tr>
+        <tr><th scope="row">GitHub Actions</th><td>GitHub 機能</td><td>push や PR をきっかけに自動テストなどを実行</td><td class="hero"><code>.github/workflows/*.yml</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この台本について</h4>
+    <ul>
+      <li>特定の資料や録画ではなく、Git / GitHub の一般的な用語と挙動をもとに構成しました。コマンドは Git 2.23 以降で使える <code>git switch</code> を基本にしています。</li>
+      <li><code>git pull</code> の動作（merge か rebase か）、PR のマージ方式、ブランチ保護の有無は、各自の設定やリポジトリの設定によって変わります。チームのルールを確認してください。</li>
+      <li>GitHub で新しく作るリポジトリの既定ブランチ名は main ですが、古いリポジトリや組織の設定によっては master などの場合があります。</li>
+      <li>記念写真・掲示板・試作用レシピノート・稟議書・献立表などの例えは、この台本のために用意したものです。コミット ID の英数字は見本です。</li>
+      <li>GitLab では PR にあたる機能を「マージリクエスト（MR）」と呼びます。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜5幕', p3: '第6〜8幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もう AI エージェントの報告もばっちり読めるのう。はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>

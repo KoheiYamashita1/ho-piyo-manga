@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生のやさしい Network as Code 教室 第2話「YAML・JSON・CI/CD ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(26px, 5vw, 40px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+  .sfx { font-weight: 900; font-size: 22px; color: var(--accent); letter-spacing: .1em; transform: rotate(-6deg); display: inline-block; margin: 0 8px; text-shadow: 2px 2px 0 #fff, 3px 3px 0 var(--ink); }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .glossary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .term { border: 2px solid var(--ink); border-radius: 10px; padding: 8px 10px; background: #fff; font-size: 13.5px; }
+  .term h4 { margin: 0 0 2px; font-size: 15px; }
+  .term .tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--soft); margin-left: 4px; }
+  .term.main { border-color: var(--cisco); background: #f0faff; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+  pre.term-out .c-ours { color: #80cbc4; }
+  pre.term-out .c-theirs { color: #f48fb1; }
+  pre.term-out .c-mark { color: #ffd54f; font-weight: 700; }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この動作を"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .sd-cont { text-align: center; font-size: 12px; color: #777; font-weight: 700; margin: 2px 0; }
+  .sd-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sd-split .sd { border: 1.5px dotted #bbb; border-radius: 10px; }
+  .sd-split .cap { font-size: 12px; font-weight: 800; text-align: center; margin-top: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- コミットグラフ SVG ---------- */
+  .graph { width: 100%; height: auto; display: block; }
+  .graph text { font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .q .sd { margin: 6px 0; }
+  .st.ask { background: #fff; border-style: dashed; }
+  .act.ask .verb { color: #1e88e5; font-size: 26px; }
+  .act.ask .verb::before { content: "この動作は？"; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示（<html class="m">。UA 判定または幅 640px 以下で付与） ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+  .graph-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .scroll-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 24px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .glossary, .m .modes, .m .sd-split { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+  .m .term { font-size: 13.5px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m .graph { min-width: 560px; }
+  .m .scroll-hint { display: block; font-size: 11px; color: #888; text-align: right; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+
+    <!-- コミットグラフ用の矢じり -->
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#222"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="YAMLとJSON">
+  <header class="title">
+    <div class="series">ホー先生のやさしい Network as Code 教室　第2話</div>
+    <h1>YAML・JSON・CI/CD ってなに？
+      <small>〜「設計図を書いて、自動検査して配る」で覚える NaC 用語〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト全10問）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>第1話『コミット・プッシュ・PR ってなに？』の続編として、ネットワーク運用にコード管理と自動化を取り入れ始めた人向けに構成しました。</div>
+  </header>
+
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>チーム開発＆インフラ歴 20 年のフクロウ。横文字を必ず身近な例えに翻訳してから説明する。今日の合言葉は「<b>設計図を書いて、自動検査して配る</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>第1話で GitHub の基本を覚えたひよこ。ところがリポジトリを開いたら <code>.yaml</code> や <code>CI/CD</code>、<code>冪等性</code> といった新しい言葉だらけでまた固まっている。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>GitHub の中身が「設定ファイル」だらけ…</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">GitHub の使い方を覚えたピヨ。さっそくチームのネットワーク設定リポジトリを開いてみた。</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ リポジトリを開いたら <b>YAML</b> だの <b>JSON</b> だの、<b>CI/CD パイプライン</b>だのって言葉だらけなんです！ ネットワークの設定って、機器にログインしてコマンドを打つんじゃないんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ほっほっ。それが <b>Network as Code（NaC）</b> の世界じゃよ。機器に1台ずつ手打ちする代わりに、<em>「理想のネットワーク構成をテキストの設計図に書き、自動で検査してから機器へ配る」</em>というやり方なんじゃ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：設計図を書いて、自動検査して配る！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">全体マップ：Network as Code の3ステップ</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">📝</span><b>設計図を書く</b><small>YAML で設定を記述<br>（GitHub に保存）</small></div>
+          <div class="act"><div class="verb">自動検査する</div><div class="ar"></div><code>CI</code><div class="say">書式・ルール違反<br>を自動で点検</div></div>
+          <div class="st stage"><span class="ic">✅</span><b>検査に合格</b><small>人が PR を確認<br>して承認</small></div>
+          <div class="act"><div class="verb">自動で配る</div><div class="ar"></div><code>CD</code><div class="say">JSON / API で<br>機器へ反映</div></div>
+          <div class="st goal"><span class="ic">🌐</span><b>機器に反映</b><small>設計図どおりの<br>ネットワークが完成</small></div>
+        </div>
+        <div class="legend">
+          <span style="--dot:var(--c-work)">人が書く設計図（YAML）</span>
+          <span style="--dot:var(--c-stage)">自動品質検査（CI）</span>
+          <span style="--dot:#c8e6c9">自動反映（CD）</span>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">おおっ！ 料理のレシピを紙に書いて、味見チェックをしてから全店舗に配るみたいな流れなんですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>YAML と JSON ― 人間用のメモと、機械用の伝票</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">まずは <b>YAML（ヤムル）</b> と <b>JSON（ジェイソン）</b> って何がちがうんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">どちらも<em>「設定データを決まったルールで書くための書式」</em>じゃ。<b>YAML</b> は人間が読み書きしやすい<em>箇条書きメモ</em>。<b>JSON</b> は機械（API）同士が正確にやり取りするための<em>きっちり箱詰めした伝票</em>じゃよ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">見比べてみよう：同じVLAN設定を YAML と JSON で書くと？</div>
+        <div class="modes">
+          <div class="mode opt-a">
+            <h4>📝 YAML <span class="eq">人間が読みやすい</span></h4>
+<pre class="term-out"><span class="c-ours">site</span>: tokyo-hq
+<span class="c-ours">vlans</span>:
+  - <span class="c-mark">id</span>: 10
+    <span class="c-mark">name</span>: sales
+  - <span class="c-mark">id</span>: 20
+    <span class="c-mark">name</span>: guest</pre>
+            カッコが少なくてスッキリ！ <code>#</code> でコメント（メモ）も書ける。
+          </div>
+          <div class="mode opt-b">
+            <h4>📦 JSON <span class="eq">機械・APIが得意</span></h4>
+<pre class="term-out">{
+  "<span class="c-ours">site</span>": "tokyo-hq",
+  "<span class="c-ours">vlans</span>": [
+    { "<span class="c-mark">id</span>": 10, "<span class="c-mark">name</span>": "sales" },
+    { "<span class="c-mark">id</span>": 20, "<span class="c-mark">name</span>": "guest" }
+  ]
+}</pre>
+            <code>{ }</code> や <code>" "</code> で厳密に囲む。APIの通信データでよく使われる。
+          </div>
+        </div>
+        <div class="note">人間が GitHub で編集する設計図には <b>YAML</b> を使い、ツールがネットワーク機器の API を呼ぶときに <b>JSON</b> へ変換する、という使い分けが定番です。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">中身はまったく同じデータなんですね！ 人間が見る設計図は YAML、機械と話すときは JSON！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>YAML の落とし穴 ― インデント（字下げ）が命！</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">YAML なら簡単そう！ ……あれ、ちょっと書き換えたら <code>YAML syntax error</code> って怒られました！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">YAML はカッコを省いた代わりに、<em>行頭のスペースの数（インデント）で「親子関係」を表す</em>んじゃ。スペースが1個ズレたり、Tab キーが混ざると、機械が親子関係を勘違いして止まるぞい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">YAML でつまずきやすい3大ポイント</div>
+        <ul class="warn-list">
+          <li><b>Tab キーではなく半角スペース（基本2個）を使う</b>：見た目が揃って見えても Tab が混ざるとエラーになる。</li>
+          <li><b>コロン <code>:</code> の後ろには半角スペースを1つ入れる</b>：<code>name:sales</code> ではなく <code>name: sales</code>。</li>
+          <li><b>全角スペースに注意</b>：日本語入力のままスペースを押すと、見えないエラーの原因になる。</li>
+        </ul>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">なるほど！ インデントは見た目の飾りじゃなくて、設定の「階層ルール」そのものなんですね！</div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="CIとCD">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>CI と CD ― 自動検査ラインと自動配送便</b><small>第3幕 CI（継続的インテグレーション）／第4幕 CD（継続的デリバリー）とパイプライン</small></div>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>CI ― 出荷前の「自動品質検査ライン」</div>
+    <div class="panel">
+      <span class="koma">4コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">さっきの YAML のスペースミスとか、人間が目視で全部探すのって大変じゃないですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこで出番なのが <b>CI（継続的インテグレーション）</b> じゃ！ 工場でいえば<em>「出荷前の自動品質検査ライン」</em>。PR を出した瞬間に、機械が自動でテストを走らせてミスを止めてくれるんじゃよ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：CI がやってくれる自動チェック</div>
+        <div class="sd">
+          <div class="st pr"><span class="ic">🙋</span><b>PR を出した</b><small>YAML を変更</small></div>
+          <div class="act"><div class="verb">CI が自動起動</div><div class="ar"></div><div class="say">GitHub Actions 等</div></div>
+          <div class="st stage"><span class="ic">🔍</span><b>自動検査</b><small>書式・IP重複<br>禁止ルール確認</small></div>
+          <div class="act"><div class="verb">結果を返す</div><div class="ar"></div><div class="say">✅ 合格 or ❌ 不合格</div></div>
+          <div class="st goal"><span class="ic">🛡️</span><b>レビュー可能</b><small>機械チェック済み<br>なので安心</small></div>
+        </div>
+        <div class="note">「YAML のインデントミス」「同じ IP アドレスの二重登録」「本番の重要通信を消していないか」などを、人が見る前に CI が数秒で弾いてくれます。</div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">すごい！ レビューする人も「書式ミス探し」をしなくて済むから、内容の判断に集中できますね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>CD とパイプライン ― 検査合格品だけを届ける自動配送便</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">じゃあ、CI の相方みたいにセットで呼ばれる <b>CD</b> ってなんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>CD（継続的デリバリー／デプロイ）</b> は、<em>「検査（CI）と人の承認に通った設計図だけを、自動で本番機器へ届ける配送便」</em>じゃ。そして、この「検査 → 承認 → 配送」までを一本につないだ流れ全体を <b>パイプライン</b> と呼ぶぞい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：CI と CD の役割分担</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>言葉</th><th>工場の例え</th><th>タイミング</th><th class="hero">ネットワーク運用での役割</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">CI</th><td>自動品質検査ライン</td><td>PR を出したとき</td><td class="hero">YAML書式・IP重複・ルール違反を自動チェック</td></tr>
+            <tr><th scope="row">CD</th><td>自動配送便</td><td>PR が承認・マージされたとき</td><td class="hero">承認済みの設定を API 等で本番機器へ安全に反映</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">CI が「検査」、CD が「配送」、ぜんぶ繋げた工場のレーンが「パイプライン」！ これなら覚えられます！</div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="冪等性とドリフト">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>安全に自動化するための2大キーワード</b><small>第5幕 冪等性（べきとうせい）／第6幕 ドリフト（構成ズレ）と AI セリフ翻訳表／まとめ</small></div>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>冪等性（べきとうせい）― 何度押しても同じゴール</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生、自動化の資料に <b>「冪等性（べきとうせい）」</b> って難しい漢字が出てきました……。これってなんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">漢字はいかついが意味はシンプルじゃ。<em>「同じ操作を1回やっても10回やっても、結果がまったく同じゴール状態になる性質」</em>のことじゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">エレベーターの<b>「3階」ボタン</b>を思い出すとよい。急いで2回押しても「6階」には行かんじゃろ？ それが冪等性じゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：冪等性がある設定 vs ない設定</div>
+        <div class="modes">
+          <div class="mode opt-a">
+            <h4>✅ 冪等性あり <span class="eq">安心！</span></h4>
+            「VLAN 10 が存在する状態にする」<br>
+            → 1回目は作成、2回目は「もうあるから何もしない（OK）」。何度パイプラインを流しても安全！
+          </div>
+          <div class="mode opt-b">
+            <h4>⚠️ 冪等性なし <span class="eq">危険…</span></h4>
+            「リストの末尾に1行追加する」<br>
+            → 2回流すと、同じルールが2重に増殖してエラーや設定崩れの原因になる。
+          </div>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">エレベーターの「3階」ボタン！ だから自動化ツールは「こうなっていてほしい（理想の状態）」を YAML に書くんですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第6幕 ===== -->
+  <section class="chapter" id="ch6">
+    <div class="chapter-head"><span>第6幕</span>ドリフト（構成ズレ）と AI セリフ翻訳表</div>
+    <div class="panel">
+      <span class="koma">7コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">あ、AI エージェントが「本番機器で <b>ドリフト（Drift）</b> を検知しました」って言ってます！ 車が横滑りしてるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>ドリフト</b>は<em>「GitHub の設計図（正本）」と「本番機器の実際の設定」がズレてしまった状態</em>のことじゃ。誰かが緊急時に機器へ直接ログインして設定を書き換え、GitHub に反映し忘れたときなどに起きるぞい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：ドリフト検知と修復</div>
+        <div class="sd">
+          <div class="st bad"><span class="ic">⚡</span><b>ドリフト発生</b><small>GitHub の設計図と<br>実機がズレた</small></div>
+          <div class="act"><div class="verb">差分を検知</div><div class="ar"></div><div class="say">AI / 自動点検</div></div>
+          <div class="st pr"><span class="ic">🔍</span><b>人が判断</b><small>設計図に戻すか<br>変更をPR化するか</small></div>
+          <div class="act"><div class="verb">同期する</div><div class="ar"></div><code>CD</code></div>
+          <div class="st goal"><span class="ic">✨</span><b>一致した！</b><small>設計図＝実機<br>の正しい状態</small></div>
+        </div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">AI エージェントの NaC セリフ翻訳表</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>AI のセリフ</th><th class="hero">平らな言葉に翻訳すると？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「YAML を更新して PR を作りました」</th><td class="hero">人間用の設計図を書き換えて、稟議書を出しました</td></tr>
+            <tr><th scope="row">「CI のバリデーションが落ちました」</th><td class="hero">出荷前の自動検査で、書式ミスやルール違反が見つかりました</td></tr>
+            <tr><th scope="row">「CD パイプラインでデプロイしました」</th><td class="hero">承認された設計図を、自動配送便で機器へ反映しました</td></tr>
+            <tr><th scope="row">「冪等性を確認しました」</th><td class="hero">何度実行しても同じ結果になる安全な設定だと確認しました</td></tr>
+            <tr><th scope="row">「ドリフトを検知しました」</th><td class="hero">GitHub の設計図と本番機器の設定にズレが見つかりました</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>Network as Code（NaC）</b>は、設定を「テキストの設計図」で管理し、自動検査して配る考え方。</li>
+      <li><b>YAML</b> は人間が読みやすい箇条書きメモ（スペースの字下げが命）、<b>JSON</b> は機械・API 向けの厳密な伝票。</li>
+      <li><b>CI</b> は出荷前の自動品質検査ライン、<b>CD</b> は合格品だけを機器へ届ける自動配送便。全体が<b>パイプライン</b>。</li>
+      <li><b>冪等性（べきとうせい）</b>はエレベーターの「3階」ボタン。何度実行しても同じゴール状態になる安心設計。</li>
+      <li><b>ドリフト</b>は設計図（Git）と実機の設定ズレ。見つけたら必ず GitHub 側と揃える！</li>
+    </ol>
+    <div class="hanamaru">💮 はなまる！　―― 第2話 おしまい ――</div>
+  </section>
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解と解説がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、第2話の仕上げテストじゃ！ プロローグから第6幕まで全10問、遊び感覚で挑戦してみるぞい。</div>
+      </div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">設計図を書いて、自動検査して配る……よし、全問正解ねらいます！</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <!-- Q1 -->
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">プロローグ</span></div>
+      <div class="q-text">「Network as Code（NaC）」の基本的な考え方として最も適切なのはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">毎回すべての機器に手動ログインしてコマンドを打つこと</button>
+        <button type="button" class="choice" data-key="B" data-correct>理想のネットワーク構成をテキストの設計図として管理し、自動検査・反映すること</button>
+        <button type="button" class="choice" data-key="C">ネットワーク機器をすべて廃止してソフトウェアだけにすること</button>
+        <button type="button" class="choice" data-key="D">Excel の台帳をメールで全員に配ること</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>「設計図を書いて、自動検査して配る」が NaC の基本じゃよ。<br><a href="#prologue">→ プロローグを読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">YAML と JSON の一般的な使い分けとして正しいのはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>人間が読み書きする設計図には YAML、機械（API）同士のデータ通信には JSON がよく使われる</button>
+        <button type="button" class="choice" data-key="B">YAML は画像専用、JSON は動画専用のファイル形式</button>
+        <button type="button" class="choice" data-key="C">YAML と JSON では表現できるデータ構造がまったく異なる</button>
+        <button type="button" class="choice" data-key="D">JSON のほうがコメント（メモ）を自由に書ける</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>YAML は人間用の箇条書きメモ（<code>#</code> でコメント可）、JSON は機械・API 用の厳密な伝票じゃ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">YAML を書くときにエラーの原因になりやすい注意点として「正しい」のはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">インデント（字下げ）は見た目の飾りなので、いくつズレても問題ない</button>
+        <button type="button" class="choice" data-key="B">インデントには必ず Tab キーを使うのがルール</button>
+        <button type="button" class="choice" data-key="C" data-correct>Tab ではなく半角スペースで階層を揃え、コロン（:）の後ろにも半角スペースを入れる</button>
+        <button type="button" class="choice" data-key="D">全角スペースを使うと読みやすくなって推奨される</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>YAML は半角スペースのインデントで親子関係を表すんじゃ。Tab や全角スペースに気をつけるぞい。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">工場の例えでいう「出荷前の自動品質検査ライン」にあたるのはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>CI（継続的インテグレーション）</button>
+        <button type="button" class="choice" data-key="B">CD（継続的デリバリー）</button>
+        <button type="button" class="choice" data-key="C">ドリフト（Drift）</button>
+        <button type="button" class="choice" data-key="D">JSON</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>PR を出したタイミングで書式やルール違反を自動チェックするのが CI じゃ。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">PR を出したときに「CI が落ちました（❌）」と表示された場合、どう考えるべき？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">本番機器が壊れてしまったので今すぐ電源を切る</button>
+        <button type="button" class="choice" data-key="B" data-correct>本番へ反映する前に自動検査がミスを止めてくれたので、エラー内容を見て YAML を直す</button>
+        <button type="button" class="choice" data-key="C">無視してそのまま強制マージする</button>
+        <button type="button" class="choice" data-key="D">GitHub が故障しているので翌日まで待つ</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>CI が落ちるのは「本番に流す前に防いでくれた」ありがたいサインじゃ！<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q6 -->
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">次の「？」にあてはまる言葉はどれ？</div>
+      <div class="sd">
+        <div class="st stage"><span class="ic">✅</span><b>検査＆承認済み</b><small>PR がマージされた</small></div>
+        <div class="act ask"><div class="verb">？</div><div class="ar"></div></div>
+        <div class="st goal"><span class="ic">🌐</span><b>本番機器へ反映</b><small>設計図どおりに更新</small></div>
+      </div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">YAML 記述</button>
+        <button type="button" class="choice" data-key="B" data-correct>CD（自動配送・デプロイ）</button>
+        <button type="button" class="choice" data-key="C">ドリフト発生</button>
+        <button type="button" class="choice" data-key="D">インデント調整</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>合格・承認された設定を機器へ届けるのが CD（自動配送便）じゃな。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q7 -->
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">「冪等性（べきとうせい）」をエレベーターに例えると、どれが一番近い？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>「3階」ボタンを2回押しても6階には行かず、3階に着くこと</button>
+        <button type="button" class="choice" data-key="B">ボタンを押すたびに毎回ちがう階にランダムで止まること</button>
+        <button type="button" class="choice" data-key="C">1回しか押せない非常ボタンのこと</button>
+        <button type="button" class="choice" data-key="D">エレベーターの移動速度を2倍にすること</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>何度実行しても「同じゴール状態」になるから、自動化パイプラインを安心して再実行できるんじゃ。<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q8 -->
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第6幕</span></div>
+      <div class="q-text">ネットワーク運用における「ドリフト（Drift）」とはどんな状態？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">通信速度が普段より速くなっている状態</button>
+        <button type="button" class="choice" data-key="B" data-correct>GitHub の設計図（正本）と、本番機器の実際の設定がズレてしまっている状態</button>
+        <button type="button" class="choice" data-key="C">AI エージェントが自動で最新のファームウェアに更新した状態</button>
+        <button type="button" class="choice" data-key="D">ブランチを2つ同時に作成した状態</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>誰かが機器を直接いじって GitHub に反映し忘れるとドリフトが起きるぞい。<br><a href="#ch6">→ 第6幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q9 -->
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第4幕・第6幕</span></div>
+      <div class="q-text">「検査（CI）→ 承認 → 反映（CD）」までを一本につないだ自動化の通り道を何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">インデント</button>
+        <button type="button" class="choice" data-key="B">コメントアウト</button>
+        <button type="button" class="choice" data-key="C" data-correct>パイプライン</button>
+        <button type="button" class="choice" data-key="D">スナップショット</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>一連の自動工程をつないだレーンが「CI/CD パイプライン」じゃ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q10 -->
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第6幕・まとめ</span></div>
+      <div class="q-text">緊急時にやむを得ず本番機器を直接変更して「ドリフト」が起きた場合、望ましい対応は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">動いているなら放置して忘れてよい</button>
+        <button type="button" class="choice" data-key="B" data-correct>変更が正当なら GitHub 側にも PR で反映し、不要なら設計図どおりに同期してズレを解消する</button>
+        <button type="button" class="choice" data-key="C">GitHub のリポジトリごと削除して作り直す</button>
+        <button type="button" class="choice" data-key="D">次からは二度と CI/CD を使わない</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>常に「設計図（GitHub）＝ 実機」の状態に戻しておくのが、事故を防ぐいちばんの近道じゃ！<br><a href="#ch6">→ 第6幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="result">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解！</div>
+      <p class="msg"></p>
+      <ul class="r-miss"></ul>
+      <button type="button" class="quiz-reset">もう一度挑戦する</button>
+    </div>
+  </section>
+
+  <!-- ===== 早見表 ===== -->
+  <section class="appendix">
+    <h2>📖 Network as Code 用語 早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>平らな言葉での意味</th><th class="hero">キーワード・例</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Network as Code (NaC)</th><td>考え方</td><td>ネットワーク設定をテキストの設計図で管理・自動反映</td><td class="hero">設計図＋自動検査＋自動配送</td></tr>
+        <tr><th scope="row">YAML</th><td>書式</td><td>人間が読み書きしやすい箇条書きメモ形式</td><td class="hero"><code>.yaml</code> / 半角スペース2個</td></tr>
+        <tr><th scope="row">JSON</th><td>書式</td><td>機械・API 同士が厳密にやり取りする伝票形式</td><td class="hero"><code>{ "id": 10 }</code></td></tr>
+        <tr><th scope="row">インデント</th><td>ルール</td><td>行頭のスペースの数で表す親子関係（階層）</td><td class="hero">Tab 禁止・半角スペース</td></tr>
+        <tr><th scope="row">CI</th><td>自動工程</td><td>PR を出したときに動く自動品質検査ライン</td><td class="hero">書式・IP重複チェック</td></tr>
+        <tr><th scope="row">CD</th><td>自動工程</td><td>承認済みの設計図を機器へ届ける自動配送便</td><td class="hero">API / Ansible / Terraform</td></tr>
+        <tr><th scope="row">パイプライン</th><td>仕組み</td><td>CI から承認・CD までを一本につないだ流れ</td><td class="hero">GitHub Actions 等</td></tr>
+        <tr><th scope="row">冪等性（べきとうせい）</th><td>性質</td><td>何度実行しても同じゴール状態になる安心設計</td><td class="hero">エレベーターの「3階」ボタン</td></tr>
+        <tr><th scope="row">ドリフト（Drift）</th><td>状態</td><td>GitHub の設計図と本番機器の設定がズレた状態</td><td class="hero">差分検知 → 同期で解消</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この教材について</h4>
+    <ul>
+      <li>Network as Code / GitOps の一般的な概念をもとに、ネットワークエンジニアや社内勉強会の参加者向けに「平らな言葉」で構成した単一 HTML 教材です。</li>
+      <li>外部ライブラリを使わずブラウザだけで動作するため、社内展開やアレンジにも自由にご活用ください。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜4幕', p3: '第5〜6幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もう YAML も CI/CD もばっちりじゃな！ はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>

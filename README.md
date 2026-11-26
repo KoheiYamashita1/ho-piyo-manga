@@ -1,0 +1,12 @@
+# ホー先生とピヨのやさしい教室（漫画HTML＋10問テスト教材）
+
+AIエージェントと一緒にネットワーク運用やチーム開発を進めるための基礎用語を、**「平らな言葉」＋漫画＋10問クイズ**で学べる単一HTML教材集です。
+
+## 🌐 ブラウザでそのまま読む（GitHub Pages）
+
+- **ポータル（全3話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/
+- **第1話（Git / GitHub）**: https://koheiyamashita1.github.io/ho-piyo-manga/github-terms-manga.html
+- **第2話（YAML / JSON / CI/CD）**: https://koheiyamashita1.github.io/ho-piyo-manga/nac-terms-manga.html
+- **第3話（API / Webhook / MCP）**: https://koheiyamashita1.github.io/ho-piyo-manga/mcp-api-manga.html
+
+外部ライブラリなしの単一HTMLファイルなので、PC・スマホどちらでもそのまま開いて読めます。社内勉強会やオンボーディングにぜひご自由にご活用ください！
