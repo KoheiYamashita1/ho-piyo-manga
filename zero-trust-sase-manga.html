@@ -431,6 +431,28 @@
   .m .q { padding: 12px 10px; }
   .m .q-text { font-size: 15px; }
   .m .result .big { font-size: 28px; }
+
+  /* ---------- トップページへ戻るボタン ---------- */
+  .top-nav {
+    display: flex; justify-content: flex-start; margin: 0 0 18px;
+  }
+  .top-nav-foot {
+    display: flex; justify-content: center; margin: 18px 0 4px;
+  }
+  .home-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    text-decoration: none; color: var(--ink); background: var(--paper);
+    border: 2.5px solid var(--ink); border-radius: 99px;
+    padding: 6px 14px; font-size: 13px; font-weight: 800;
+    box-shadow: 3px 3px 0 var(--ink);
+    transition: transform .1s, box-shadow .1s, background .1s;
+  }
+  .home-btn:hover {
+    background: var(--student); transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .m .top-nav { margin: 0 0 12px; }
+  .m .home-btn { font-size: 12.5px; padding: 7px 14px; min-height: 40px; }
 </style>
 </head>
 <body>
@@ -534,6 +556,7 @@
 </svg>
 
 <div class="wrap">
+  <div class="top-nav"><a class="home-btn" href="./index.html">🏠 トップページ（全話一覧）へ</a></div>
   <nav class="pager-tabs" aria-label="ページ"></nav>
 
   <!-- ############ 1 ページ目 ############ -->
@@ -962,6 +985,7 @@
 
   <nav class="pager-foot" aria-label="ページ送り"></nav>
   <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="top-nav-foot"><a class="home-btn" href="./index.html">🏠 トップページ（全話一覧）へ戻る</a></div>
   <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
 </div>
 <script>
