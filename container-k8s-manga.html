@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生とピヨのやさしい AI×ネットワーク教室 第8話「コンテナ・Docker・Kubernetes ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(24px, 4.8vw, 38px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+  .portal-back {
+    display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 800;
+    color: #1565c0; text-decoration: none;
+  }
+  .portal-back:hover { text-decoration: underline; }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この仕組み"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示 ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 22px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .modes { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="コンテナってなに？">
+  <header class="title">
+    <div class="series">ホー先生とピヨのやさしい AI×ネットワーク教室　第8話</div>
+    <h1>コンテナ・Docker・Kubernetes ってなに？
+      <small>〜アプリも自動化ツールも「箱ごと」運ぶ仕組み〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト全10問）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>MCP サーバーや CI/CD、監視ツールを動かす現代の標準基盤「コンテナ・Docker・Kubernetes」を「平らな言葉」でまとめました。
+      <br><a class="portal-back" href="./index.html">← ホー先生とピヨ全話一覧（ポータル）へ戻る</a>
+    </div>
+  </header>
+
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>インフラ＆開発歴 20 年のフクロウ。クラウド基盤の仕組みを引っ越しや配送に例える達人。今日の合言葉は「<b>引っ越しパック・梱包レシピ・自動配車係</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>自動化ツールを動かそうとしたら「Docker で立てて」「K8s に載せよう」と言われてキョトンとしているひよこ。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>「自分のPCでは動いたのに！」をなくす魔法の箱</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">NetBox や MCP サーバーを動かそうとしたピヨ。環境の違いでエラーが出てしまった。</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ 僕のパソコンでは動いたツールが、サーバーに持って行ったら「バージョンが違う」って動かないんです！ そこでみんな <b>Docker</b> とか <b>Kubernetes</b> って言ってるんですけど、なんのことですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ハッハッハ、それが<b>コンテナ</b>の出番じゃ！ アプリ本体だけでなく、必要な道具や設定まで全部ひとつの<em>「引っ越しパック（箱）」</em>にまとめてしまえば、どのサーバーへ運んでも寸分たがわず同じように動くんじゃよ！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：引っ越しパック（コンテナ）・梱包レシピ（Dockerfile）・自動配車係（Kubernetes）！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>仮想マシン（VM）vs コンテナ ― 一軒家か、マンションか</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">昔からの<b>仮想マシン（VM）</b>も箱みたいなものですよね？ コンテナと何が違うんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>VM</b> は OS ごと丸ごと用意する<em>「一軒家」</em>。起動に数分かかり重いんじゃ。一方、<b>コンテナ</b>は土台の OS（水道・電気）をみんなで共有する<em>「マンションの1室」</em>だから、数秒でパッと起動して超軽いんじゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：仮想マシン（VM） vs コンテナ</div>
+        <div class="modes">
+          <div class="mode opt-b">
+            <h4>🏠 仮想マシン（VM） <span class="eq">一軒家まるごと</span></h4>
+            1台ごとに OS を丸ごと搭載。<br>
+            隔離は強いが、容量が大きく起動も遅め（数十秒〜数分）。
+          </div>
+          <div class="mode opt-a">
+            <h4>📦 コンテナ <span class="eq">マンションの1室</span></h4>
+            ホストの OS を共有し、アプリと必要部品だけを梱包。<br>
+            超軽量で数秒で起動・複製できる！
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>Docker・Dockerfile・イメージ ― レシピから箱を動かす</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble"><b>Docker（ドッカー）</b>を使うとき、「Dockerfile」「イメージ」「コンテナ」の3つがごちゃ混ぜになっちゃいます！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">たい焼きに例えると一発じゃ！ <b>Dockerfile</b> は<em>「作り方レシピ」</em>、<b>イメージ</b>はそこから作った<em>「たい焼きの型（金型）」</em>、そして <b>コンテナ</b>は型から焼き上げて<em>「いま動いているたい焼き」</em>じゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：Dockerfile からコンテナが動くまで</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">📜</span><b>Dockerfile</b><small>梱包レシピ<br>(Git で管理)</small></div>
+          <div class="act"><div class="verb">組み立てる</div><div class="ar"></div><code>build</code><div class="say">レシピ通りに<br>型を作る</div></div>
+          <div class="st stage"><span class="ic">🧊</span><b>イメージ</b><small>動かない「型」<br>(配布できる)</small></div>
+          <div class="act"><div class="verb">起動する</div><div class="ar"></div><code>run</code><div class="say">型から実体を<br>立ち上げる</div></div>
+          <div class="st goal"><span class="ic">📦</span><b>コンテナ</b><small>実際に動く箱<br>(何個でも複製OK)</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="Kubernetes入門">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>Kubernetes（K8s）― 箱を束ねる自動配車係</b><small>第3幕 なぜ K8s が必要？／第4幕 Pod・Deployment・Service</small></div>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>Kubernetes（K8s）― 大量の箱を見守る「自動配車係」</div>
+    <div class="panel">
+      <span class="koma">4コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">Docker だけで動かせるなら、なんで <b>Kubernetes（クーベネティス / K8s）</b> が必要なんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">コンテナが 1〜2 個なら手動でいいが、本番環境で 100 個動いていたらどうじゃ？ 夜中に1個が壊れたら誰が再起動する？ アクセスが急増したら誰が増やす？ それを 24 時間自動でやってくれる<em>「自動配車係（オーケストレーション）」</em>が Kubernetes なんじゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">Kubernetes が自動でやってくれる 3 つのすごい仕事</div>
+        <ol class="steps">
+          <li><b>自動復旧（セルフヒーリング）</b>：コンテナが落ちたら「3台動いているはずなのに2台だ！」と気づいて自動で新品を起動。</li>
+          <li><b>自動スケーリング</b>：アクセスが増えたら箱を増やし、空いたら減らしてコスト節約。</li>
+          <li><b>無停止アップデート（ローリング更新）</b>：新しいバージョンへ1台ずつ入れ替え、サービスを止めずに更新。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>Pod・Deployment・Service ― K8s の 3 大パーツ</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">K8s の YAML を見ると、<b>Pod</b> とか <b>Deployment</b> とか <b>Service</b> って書いてあるんですけど、それぞれ何ですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">第2話の YAML がここで活きるぞい！ たった 3 つの役割だけ覚えれば K8s の全体像がつかめるんじゃ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">Kubernetes の 3 大基本パーツ</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>パーツ名</th><th>身近な例え</th><th class="hero">役割</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><b>Pod（ポッド）</b></th><td>コンテナを入れる「さや（最小単位）」</td><td class="hero">実際にコンテナが動く入れ物。壊れたら使い捨てで作り直す</td></tr>
+            <tr><th scope="row"><b>Deployment</b></th><td>「常に3台キープせよ」という「店長」</td><td class="hero">Pod の台数維持や無停止アップデートを管理する司令塔</td></tr>
+            <tr><th scope="row"><b>Service</b></th><td>お客さんを案内する「固定の受付番号」</td><td class="hero">Pod が入れ替わって IP が変わっても、同じ入口から振り分ける</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="NW運用での活用">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>ネットワーク運用での使いどころと翻訳表</b><small>第5幕 自動化ツールをコンテナで動かす／第6幕 セリフ翻訳表／まとめ</small></div>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>ネットワーク運用でコンテナが活躍する場面</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">なるほど！ アプリ開発者だけじゃなくて、ネットワーク運用でもコンテナはすごく便利なんですね！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">大正解じゃ！ 例えば <b>NetBox（台帳）</b>、<b>MCP サーバー</b>、<b>監視コレクター</b>、<b>CI/CD の検証ランナー</b>、さらには検証用の仮想ルーター（Containerlab）まで、いまや全部コンテナでサクッと立てて GitOps で管理するのが定番なんじゃよ！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第6幕 ===== -->
+  <section class="chapter" id="ch6">
+    <div class="chapter-head"><span>第6幕</span>インフラ会議の「よくあるセリフ」翻訳表</div>
+    <div class="panel">
+      <span class="koma">7コマ目</span>
+      <div class="fig">
+        <div class="fig-title">コンテナ・K8s セリフ翻訳表（第8話編）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>会議や資料のセリフ</th><th class="hero">平らな言葉に翻訳すると？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「Docker イメージをビルドしてプッシュして」</th><td class="hero">レシピから動く箱の「型」を作って、共有倉庫（レジストリ）へ上げて</td></tr>
+            <tr><th scope="row">「Pod が落ちてもセルフヒーリングするよ」</th><td class="hero">中身の箱が壊れても、K8s が気づいて自動で新品を立て直してくれるよ</td></tr>
+            <tr><th scope="row">「Deployment のレプリカ数を 3 にしよう」</th><td class="hero">常に同じ箱が 3 台動いている状態をキープするよう設定しよう</td></tr>
+            <tr><th scope="row">「YAML マニフェストを GitOps で適用しよう」</th><td class="hero">K8s の設計図 YAML を Git で管理して、PR 承認後に自動反映しよう</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>コンテナ</b>はアプリと必要部品をまとめた「引っ越しパック」。OS を共有するから VM より超軽量・高速。</li>
+      <li><b>Dockerfile</b>（レシピ）→ <b>イメージ</b>（型）→ <b>コンテナ</b>（動く箱）の 3 段階で理解する。</li>
+      <li><b>Kubernetes（K8s）</b>は大量のコンテナを自動復旧・自動増減・無停止更新する「自動配車係」。</li>
+      <li>K8s の基本は <b>Pod</b>（最小の箱）・<b>Deployment</b>（台数管理の店長）・<b>Service</b>（固定の受付窓口）。</li>
+      <li>NetBox・MCP サーバー・CI ランナーなど、AI×ネットワーク運用の道具もコンテナでスマートに動かせる！</li>
+    </ol>
+    <div class="hanamaru">💮 はなまる！　―― 第8話 おしまい ――</div>
+  </section>
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解と解説がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、第8話の仕上げテストじゃ！ コンテナと Kubernetes の基本を全10問で確認じゃぞい。</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">プロローグ</span></div>
+      <div class="q-text">「コンテナ」を使うことで解決できる、開発・運用現場の定番トラブルは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>「自分のPCでは動いたのに、別サーバーへ移すと環境の違いで動かない」問題</button>
+        <button type="button" class="choice" data-key="B">LAN ケーブルが物理的に抜ける問題</button>
+        <button type="button" class="choice" data-key="C">社内 Wi-Fi のパスワード忘れ</button>
+        <button type="button" class="choice" data-key="D">オフィスの停電</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>必要な道具ごと箱詰めにするから、どの環境でも同じように動くんじゃ。<br><a href="#prologue">→ プロローグを読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">仮想マシン（VM）と比べて、コンテナが軽くて起動が速い理由は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">パソコンの画面を消しているから</button>
+        <button type="button" class="choice" data-key="B" data-correct>OS を丸ごと1台ずつ持たず、ホストの OS を共有しているから</button>
+        <button type="button" class="choice" data-key="C">インターネットを使っていないから</button>
+        <button type="button" class="choice" data-key="D">データを一切保存しないから</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>一軒家（VM）ではなくマンションの1室（コンテナ）のように土台を共有するから速いのじゃ！<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">Docker において、イメージを作るための手順を書いた「梱包レシピ」ファイルは何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct><code>Dockerfile</code></button>
+        <button type="button" class="choice" data-key="B"><code>README.md</code></button>
+        <button type="button" class="choice" data-key="C"><code>.gitignore</code></button>
+        <button type="button" class="choice" data-key="D"><code>CODEOWNERS</code></button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>レシピ（Dockerfile）を Git で管理すれば、いつでも同じイメージを再生成できるぞい。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">「イメージ」と「コンテナ」の関係をたい焼きに例えると正しいのは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>イメージが「たい焼きの型」、コンテナが型から焼き上げて「いま動いているたい焼き」</button>
+        <button type="button" class="choice" data-key="B">イメージが「あんこ」、コンテナが「紙袋」</button>
+        <button type="button" class="choice" data-key="C">どちらも同じ意味</button>
+        <button type="button" class="choice" data-key="D">コンテナからイメージを逆算して作る</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>1つのイメージ（型）から、同じコンテナを何個でも起動できるんじゃよ。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">「Kubernetes（K8s）」の役割を身近な仕事に例えるとどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">段ボールにガムテープを貼る人</button>
+        <button type="button" class="choice" data-key="B" data-correct>大量のコンテナを 24 時間見守り、自動復旧や台数調整をする「自動配車係」</button>
+        <button type="button" class="choice" data-key="C">社員証を発行する総務</button>
+        <button type="button" class="choice" data-key="D">議事録を書く書記</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>たくさんのコンテナを自動で束ねて管理するオーケストレーション基盤が K8s じゃ。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">コンテナが異常終了したとき、K8s が自動で新しいコンテナを立ち上げ直す機能を何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>セルフヒーリング（自動復旧）</button>
+        <button type="button" class="choice" data-key="B">ハルシネーション</button>
+        <button type="button" class="choice" data-key="C">ポーリング</button>
+        <button type="button" class="choice" data-key="D">コンフリクト</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>夜中に落ちても自動で直してくれるセルフヒーリングは運用者の強い味方じゃ！<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">Kubernetes でコンテナを動かす最小単位の「さや」を何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>Pod（ポッド）</button>
+        <button type="button" class="choice" data-key="B">VLAN</button>
+        <button type="button" class="choice" data-key="C">PR</button>
+        <button type="button" class="choice" data-key="D">Webhook</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>Pod は壊れたら使い捨てて新品と入れ替える最小の入れ物じゃよ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">K8s で「常に Pod を3台キープする」「無停止でバージョン更新する」役割を持つのは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">Dockerfile</button>
+        <button type="button" class="choice" data-key="B" data-correct>Deployment</button>
+        <button type="button" class="choice" data-key="C">Syslog</button>
+        <button type="button" class="choice" data-key="D">IdP</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>あるべき台数とバージョンを維持する「店長」が Deployment じゃ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">Pod が入れ替わって IP アドレスが変わっても、同じ入口から通信を振り分けてくれる K8s のパーツは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">Console</button>
+        <button type="button" class="choice" data-key="B" data-correct>Service</button>
+        <button type="button" class="choice" data-key="C">Branch</button>
+        <button type="button" class="choice" data-key="D">Token</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>固定の受付番号としてトラフィックを案内するのが Service じゃな！<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">AI × ネットワーク運用の現場で、コンテナ技術がよく使われる用途はどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>NetBox・MCP サーバー・監視コレクター・CI 検証ランナーなどの運用基盤を安定稼働させる</button>
+        <button type="button" class="choice" data-key="B">光ファイバーケーブルを物理的に切断する</button>
+        <button type="button" class="choice" data-key="C">会議室の椅子を増やす</button>
+        <button type="button" class="choice" data-key="D">紙の請求書を郵送する</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>これまでの話で出てきた NetBox や MCP サーバーも、コンテナ＋GitOps で動かすと超スマートじゃよ！<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="result">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解！</div>
+      <p class="msg"></p>
+      <ul class="r-miss"></ul>
+      <button type="button" class="quiz-reset">もう一度挑戦する</button>
+    </div>
+  </section>
+
+  <section class="appendix">
+    <h2>📖 コンテナ・Docker・Kubernetes 早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>平らな言葉での意味</th><th class="hero">例え・キーワード</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">コンテナ</th><td>実行単位</td><td>アプリと必要部品をまとめて動かす軽量な箱</td><td class="hero">引っ越しパック（マンション1室）</td></tr>
+        <tr><th scope="row">Dockerfile</th><td>設計図</td><td>イメージの組み立て手順を書いたテキストファイル</td><td class="hero">梱包レシピ</td></tr>
+        <tr><th scope="row">イメージ</th><td>雛形</td><td>コンテナを生み出すための動かない「型」</td><td class="hero">たい焼きの型</td></tr>
+        <tr><th scope="row">Kubernetes (K8s)</th><td>管理基盤</td><td>大量のコンテナを自動復旧・増減・更新する仕組み</td><td class="hero">24時間働く自動配車係</td></tr>
+        <tr><th scope="row">Pod</th><td>パーツ</td><td>K8s でコンテナを動かす最小の入れ物</td><td class="hero">使い捨てできる「さや」</td></tr>
+        <tr><th scope="row">Deployment</th><td>パーツ</td><td>Pod の台数維持や無停止更新を担う司令塔</td><td class="hero">台数を守る店長</td></tr>
+        <tr><th scope="row">Service</th><td>パーツ</td><td>入れ替わる Pod へ通信を振り分ける固定窓口</td><td class="hero">固定の受付番号</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この教材について</h4>
+    <ul>
+      <li>ホー先生とピヨのやさしい解説シリーズ第8話。コンテナ・Docker・Kubernetes を「平らな言葉」で構成した単一 HTML 教材です。</li>
+      <li><a href="./index.html">ポータル（全話一覧）へ戻る</a> ／ 社内勉強会やチーム展開に自由にご活用ください。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜4幕', p3: '第5〜6幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もうコンテナも Docker も Kubernetes もばっちりじゃな！ 全8話制覇、はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>

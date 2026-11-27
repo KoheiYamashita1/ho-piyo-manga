@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生とピヨのやさしい AI×ネットワーク教室 第5話「テレメトリー・ログ・アラート ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(24px, 4.8vw, 38px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+  .portal-back {
+    display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 800;
+    color: #1565c0; text-decoration: none;
+  }
+  .portal-back:hover { text-decoration: underline; }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この仕組み"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示 ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 22px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .modes { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="監視の3つの目">
+  <header class="title">
+    <div class="series">ホー先生とピヨのやさしい AI×ネットワーク教室　第5話</div>
+    <h1>テレメトリー・ログ・アラート ってなに？
+      <small>〜ネットワークの異変をすばやく見つける「3つの目」〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト全10問）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>ネットワークの異変をいち早くキャッチし、AI エージェントの初動調査（トリアージ）へつなぐ監視の基礎を「平らな言葉」でまとめました。
+      <br><a class="portal-back" href="./index.html">← ホー先生とピヨ全話一覧（ポータル）へ戻る</a>
+    </div>
+  </header>
+
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>インフラ＆開発歴 20 年のフクロウ。複雑な監視用語を病院や日常の道具に例える達人。今日の合言葉は「<b>日記・健康診断・火災報知器</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>AI への指示出しまで覚えたひよこ。ところが今度は「テレメトリー」「ログ」「メトリクス」「アラート疲れ」といった監視の言葉が気になっている。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>障害が起きてから気づくのはもう遅い？</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">ある朝、社内チャットに「Wi-Fi が遅い！」と問い合わせが殺到した。</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ お客さんから「遅い」って言われて初めて気づいたんですけど、もっと前に異変を知る方法はないんですか？ 「テレメトリー」とか「ログ」とか、何がどう違うんでしょう……</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">よいところに気づいたな！ ネットワークの健康を守るには、<em>「何が起きたかの記録」「今の体調数値」「危険を知らせるベル」</em>の 3 つの目を使い分けるのが基本じゃよ。</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：日記（ログ）・健康診断（テレメトリー）・火災報知器（アラート）！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">全体マップ：異変を検知して AI と初動対応するまでの流れ</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">🌐</span><b>ネットワーク機器</b><small>日記(ログ)と数値<br>(テレメトリー)を出力</small></div>
+          <div class="act"><div class="verb">リアルタイム収集</div><div class="ar"></div><code>Stream</code><div class="say">異変の予兆を<br>監視基盤へ集約</div></div>
+          <div class="st stage"><span class="ic">🚨</span><b>監視基盤</b><small>しきい値超えで<br>アラート発報</small></div>
+          <div class="act"><div class="verb">Webhook で起動</div><div class="ar"></div><code>Triage</code><div class="say">AI が一次切り分け<br>をして人に報告</div></div>
+          <div class="st goal"><span class="ic">⚡</span><b>スピード復旧</b><small>利用者が気づく前に<br>原因を特定！</small></div>
+        </div>
+        <div class="legend">
+          <span style="--dot:var(--c-work)">データ発生源</span>
+          <span style="--dot:var(--c-stage)">検知・通知</span>
+          <span style="--dot:#c8e6c9">迅速な対応</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>ログとメトリクス ― 「出来事の日記」と「体温計のグラフ」</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble"><b>ログ</b>と<b>メトリクス</b>って、どちらも記録ですよね？ どう使い分けるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>ログ（Syslog 等）</b>は<em>「10時05分にポート3が切れた」という文章の日記</em>じゃ。一方、<b>メトリクス</b>は<em>「CPU使用率 78%、通信量 450Mbps」という数値のグラフ</em>じゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：ログ（日記） vs メトリクス（健康診断の数値）</div>
+        <div class="modes">
+          <div class="mode opt-a">
+            <h4>📓 ログ（Logs） <span class="eq">出来事の日記</span></h4>
+            「いつ・誰が・何をした／どんなエラーが出た」を文章で記録。<br>
+            <small>→ <b>原因の深掘り</b>（なぜ落ちたか）に最強！</small>
+          </div>
+          <div class="mode opt-b">
+            <h4>📈 メトリクス（Metrics） <span class="eq">体温・脈拍グラフ</span></h4>
+            CPU・メモリ・遅延（レイテンシ）・パケットロス率を数値で時系列記録。<br>
+            <small>→ <b>異変の予兆発見</b>（じわじわ悪化）に最強！</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>SNMP とストリーミングテレメトリー ― 聞きに行く vs 自動で届く</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">じゃあ最近よく聞く<b>ストリーミングテレメトリー</b>って何ですか？ 昔からの <b>SNMP</b> と違うんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">第3話のポーリングと Webhook の関係にそっくりじゃ！ <b>SNMP</b> は監視サーバーが 5 分おきに「元気？」と聞きに行く方式。<b>ストリーミングテレメトリー</b>は機器のほうから秒単位で体調データを流し続けてくれる<em>「スマートウォッチの心拍センサー」</em>なんじゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">SNMP（定期問診） vs ストリーミングテレメトリー（常時センサー）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>項目</th><th>従来の SNMP</th><th class="hero">ストリーミングテレメトリー</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">取り方</th><td>監視側から定期的（数分おき）に聞きに行く（Pull）</td><td class="hero">機器から自動で連続送信し続ける（Push）</td></tr>
+            <tr><th scope="row">細かさ</th><td>数分間の瞬間的なスパイク（瞬断）を見逃しやすい</td><td class="hero">秒単位の細かい変化もリアルタイムに捕捉</td></tr>
+            <tr><th scope="row">データ形式</th><td>古い番号体系（MIB / OID）で扱いにくい</td><td class="hero">JSON / Protobuf など AI や現代ツールが読みやすい形式</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="アラートとAI分析">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>アラート疲れ対策と AI トリアージ</b><small>第3幕 オオカミ少年をなくす工夫／第4幕 AI による一次切り分け</small></div>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>アラート疲れ ― 「鳴りすぎる火災報知器」の落とし穴</div>
+    <div class="panel">
+      <span class="koma">4コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">じゃあ全部の機器にアラートを設定すれば完璧ですね！ 少しでも変化があったら通知が飛ぶようにして……</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ストップじゃピヨ！ 毎日 1,000 件も通知が飛んできたら、人間は誰も見なくなってしまうじゃろ？ これを<b>アラート疲れ（Alert Fatigue）</b>と呼び、本当にヤバい障害を見逃す最大の原因になるんじゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">アラート疲れを防ぐ 3 つの整理テク</div>
+        <ol class="steps">
+          <li><b>重要度（Severity）を分ける</b>：「今すぐ叩き起こす（Critical）」と「翌営業日に確認（Warning）」を明確に分ける。</li>
+          <li><b>重複排除（デデュープ）とグループ化</b>：親ルーターが1台落ちたとき、配下50台のアラートを50通ではなく「1件の親障害」にまとめる。</li>
+          <li><b>アクションできる通知だけ鳴らす</b>：「見ても何もしなくていい通知」はアラートにせず、ダッシュボードの記録にとどめる。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>AI トリアージ ― 初動の「一次切り分け」を秒速で</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">アラートが鳴ったあと、AI エージェントは何を手伝ってくれるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">救急医療の<em>「トリアージ（優先度と原因の一次切り分け）」</em>じゃ！ アラートが鳴った瞬間に AI が自動でログ・テレメトリー・直近の Git 変更履歴を照合し、「原因候補と影響範囲」を 1 分以内にまとめてくれるんじゃよ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：AI トリアージが間に入ると初動がこう変わる</div>
+        <div class="sd">
+          <div class="st bad"><span class="ic">🚨</span><b>アラート発生</b><small>東京拠点の遅延が<br>しきい値を超過</small></div>
+          <div class="act"><div class="verb">AI が相関調査</div><div class="ar"></div><code>MCP</code><div class="say">ログ・テレメトリー<br>・直近PRを自動照合</div></div>
+          <div class="st stage"><span class="ic">📋</span><b>要約レポート</b><small>「10分前のPR変更後<br>にパケロス急増」</small></div>
+          <div class="act"><div class="verb">人が判断・承認</div><div class="ar"></div><code>HITL</code></div>
+          <div class="st goal"><span class="ic">🛠️</span><b>即座に切り戻し</b><small>原因特定までの<br>時間(MTTI)を激減！</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="可観測性とまとめ">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>オブザーバビリティとセリフ翻訳表</b><small>第5幕 監視から「可観測性」へ／第6幕 セリフ翻訳表／まとめ</small></div>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>オブザーバビリティ（可観測性）― 「なぜ？」まで追える力</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">最近の資料で「監視（Monitoring）」のかわりに<b>オブザーバビリティ（可観測性）</b>ってよく書かれていますよね。何が違うんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble"><b>監視</b>は「壊れたかどうか（赤ランプ）」を知ること。<b>オブザーバビリティ</b>は、ログ・メトリクス・経路の追跡（トレース）を組み合わせて<em>「未知のトラブルでも『なぜ遅いのか』を外から推理できる状態」</em>にすることじゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">可観測性の 3 本柱（Three Pillars）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>柱</th><th>身近な例え</th><th class="hero">わかること</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><b>ログ（Logs）</b></th><td>出来事の日記</td><td class="hero">特定の瞬間に起きたエラーや操作の詳細</td></tr>
+            <tr><th scope="row"><b>メトリクス（Metrics）</b></th><td>体温・脈拍グラフ</td><td class="hero">全体の傾向・負荷・遅延の推移</td></tr>
+            <tr><th scope="row"><b>トレース（Traces）</b></th><td>宅配便の追跡番号</td><td class="hero">通信がどの機器・アプリを通ってどこで詰まったか</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第6幕 ===== -->
+  <section class="chapter" id="ch6">
+    <div class="chapter-head"><span>第6幕</span>監視・障害対応の「よくあるセリフ」翻訳表</div>
+    <div class="panel">
+      <span class="koma">7コマ目</span>
+      <div class="fig">
+        <div class="fig-title">監視・運用セリフ翻訳表（第5話編）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>会議や障害対応のセリフ</th><th class="hero">平らな言葉に翻訳すると？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「テレメトリーを飛ばしましょう」</th><td class="hero">機器側から秒単位で体調データを自動送信させましょう</td></tr>
+            <tr><th scope="row">「アラート疲れが深刻です」</th><td class="hero">重要でない通知が鳴りすぎて、肝心な障害が見落とされそうです</td></tr>
+            <tr><th scope="row">「まずは AI に一次トリアージさせよう」</th><td class="hero">最初に AI へログと直近変更を照合させて、原因候補を絞ってもらおう</td></tr>
+            <tr><th scope="row">「MTTI / MTTR を短縮したい」</th><td class="hero">原因特定までの時間（MTTI）と復旧までの時間（MTTR）を短くしたい</td></tr>
+            <tr><th scope="row">「オブザーバビリティを高めよう」</th><td class="hero">死活だけでなく「なぜ遅いか」まで追跡できるデータ基盤を整えよう</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>ログ</b>は「出来事の日記」、<b>メトリクス</b>は「体温計のグラフ」、<b>トレース</b>は「宅配便の追跡番号」。</li>
+      <li><b>ストリーミングテレメトリー</b>は機器から自動で細かく送られるスマートウォッチ型の監視データ。</li>
+      <li><b>アラート疲れ</b>を防ぐには、重要度分け・グループ化・対応が必要な通知だけに絞ることが大切。</li>
+      <li>アラート受信と同時に AI へログ・変更履歴を照合させる<b>AI トリアージ</b>で、初動調査を劇的に短縮できる。</li>
+      <li>「壊れたか」だけでなく「なぜ起きたか」まで追える状態が<b>オブザーバビリティ（可観測性）</b>！</li>
+    </ol>
+    <div class="hanamaru">💮 はなまる！　―― 第5話 おしまい ――</div>
+  </section>
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解と解説がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、第5話の仕上げテストじゃ！ 監視の「3つの目」を思い出して全10問に挑戦じゃぞい。</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">「ログ（Logs）」の特徴として最も適切なものはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>「いつ・何が起きたか」を文章で記録する出来事の日記で、原因深掘りに向く</button>
+        <button type="button" class="choice" data-key="B">CPU使用率などの数値グラフだけを記録するもの</button>
+        <button type="button" class="choice" data-key="C">機器の電源ケーブルの名前</button>
+        <button type="button" class="choice" data-key="D">設定ファイルを暗号化する仕組み</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>ログは出来事の詳細を残す「日記」じゃ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">CPU使用率やパケットロス率など、数値の時系列変化をグラフで追うのに向いているのは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">コミットメッセージ</button>
+        <button type="button" class="choice" data-key="B" data-correct>メトリクス（Metrics）</button>
+        <button type="button" class="choice" data-key="C">ライセンスキー</button>
+        <button type="button" class="choice" data-key="D">ブランチ名</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>体温計のグラフのように数値の推移を見るのがメトリクスじゃよ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">従来の SNMP（ポーリング）と比べた「ストリーミングテレメトリー」の大きな特徴は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">人間が毎朝手動でコマンドを打って集計する</button>
+        <button type="button" class="choice" data-key="B" data-correct>機器側からリアルタイム（秒単位）で継続的にデータを自動送信してくれる</button>
+        <button type="button" class="choice" data-key="C">1日に1回しかデータを送れない</button>
+        <button type="button" class="choice" data-key="D">ネットワークがつながっていなくても動く</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>スマートウォッチのように機器から自動で細かく送り続けるのがテレメトリーじゃ！<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">数分おきの SNMP 監視だと見逃しやすいトラブルはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>数秒〜数十秒だけ発生する瞬間的なトラフィックスパイクや瞬断</button>
+        <button type="button" class="choice" data-key="B">1週間ずっと電源が切れている機器</button>
+        <button type="button" class="choice" data-key="C">ラックの扉が開いていること</button>
+        <button type="button" class="choice" data-key="D">社内の祝日カレンダー</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>問診の間隔（5分など）のすき間に起きる瞬間的な異変は、秒単位のテレメトリーが圧倒的に強いぞい。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">「アラート疲れ（Alert Fatigue）」が起きると、現場ではどんな危険がある？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>通知メールが多すぎて重要でないものに埋もれ、本当に致命的な障害を見逃してしまう</button>
+        <button type="button" class="choice" data-key="B">ネットワーク速度が勝手に速くなる</button>
+        <button type="button" class="choice" data-key="C">機器の保証期間が自動で延長される</button>
+        <button type="button" class="choice" data-key="D">セキュリティが自動で最強になる</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>「またいつもの誤報か」と無視するようになり、本当の火災を見逃すのが一番怖いのじゃ。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">親ルーター1台の故障で配下50台から一斉にアラートが出るとき、効果的な対策は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">50通のアラートを全員のスマホに1分おきに送り続ける</button>
+        <button type="button" class="choice" data-key="B" data-correct>重複排除・グループ化で「親ルーターの障害1件」にまとめて通知する</button>
+        <button type="button" class="choice" data-key="C">監視システム自体をシャットダウンする</button>
+        <button type="button" class="choice" data-key="D">50台の電源を順番に抜く</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>根本原因にグループ化することで、ノイズを減らして素早く本質にたどり着けるぞい。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">障害対応における「AI トリアージ」の役割として最も適切なものは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>アラート発生直後にログ・テレメトリー・直近の変更履歴を自動照合し、原因候補と影響範囲を要約する</button>
+        <button type="button" class="choice" data-key="B">人の承認なしに全拠点のルーターを初期化する</button>
+        <button type="button" class="choice" data-key="C">監視グラフの色をレインボーにする</button>
+        <button type="button" class="choice" data-key="D">アラートを自動で全部削除してなかったことにする</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>初動の一次切り分けを AI が秒速で行い、人が素早く対応判断できるようにするのが AI トリアージじゃ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">「オブザーバビリティ（可観測性）の3本柱」の組み合わせとして正しいものは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">コミット・プッシュ・マージ</button>
+        <button type="button" class="choice" data-key="B" data-correct>ログ・メトリクス・トレース</button>
+        <button type="button" class="choice" data-key="C">YAML・JSON・HTML</button>
+        <button type="button" class="choice" data-key="D">GET・POST・DELETE</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>日記（ログ）・数値グラフ（メトリクス）・追跡番号（トレース）の3本柱じゃよ！<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">「トレース（Traces）」を身近なものに例えるとどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">体温計</button>
+        <button type="button" class="choice" data-key="B">日記帳</button>
+        <button type="button" class="choice" data-key="C" data-correct>通信がどの機器・処理を通ってどこで詰まったかを追える「宅配便の追跡番号」</button>
+        <button type="button" class="choice" data-key="D">社員証</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>1つのリクエストがどこで時間を食っているかを追跡できるのがトレースじゃ。<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第6幕</span></div>
+      <div class="q-text">運用改善の目標としてよく使われる「MTTR」とは何の時間？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>障害が起きてから復旧するまでの平均時間（Mean Time To Repair / Recovery）</button>
+        <button type="button" class="choice" data-key="B">新しいパソコンが届くまでの日数</button>
+        <button type="button" class="choice" data-key="C">会議室の予約時間</button>
+        <button type="button" class="choice" data-key="D">パスワードの有効期限</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>テレメトリー＋AIトリアージで原因特定（MTTI）と復旧（MTTR）をグッと短くできるんじゃ！<br><a href="#ch6">→ 第6幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="result">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解！</div>
+      <p class="msg"></p>
+      <ul class="r-miss"></ul>
+      <button type="button" class="quiz-reset">もう一度挑戦する</button>
+    </div>
+  </section>
+
+  <section class="appendix">
+    <h2>📖 監視・可観測性 用語 早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>平らな言葉での意味</th><th class="hero">例え・キーワード</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ログ（Logs）</th><td>記録</td><td>時刻つきで出来事やエラーを残すテキスト記録</td><td class="hero">出来事の日記</td></tr>
+        <tr><th scope="row">メトリクス</th><td>数値</td><td>CPU・遅延・トラフィック等の時系列データ</td><td class="hero">体温・脈拍のグラフ</td></tr>
+        <tr><th scope="row">トレース</th><td>追跡</td><td>通信や処理が通過した経路と所要時間の記録</td><td class="hero">宅配便の追跡番号</td></tr>
+        <tr><th scope="row">テレメトリー</th><td>収集</td><td>機器から秒単位で自動送信される状態データ</td><td class="hero">スマートウォッチ型センサー</td></tr>
+        <tr><th scope="row">アラート疲れ</th><td>課題</td><td>過剰な通知で重要な障害を見落とす状態</td><td class="hero">オオカミ少年の火災報知器</td></tr>
+        <tr><th scope="row">AI トリアージ</th><td>初動</td><td>アラート直後に AI がログと変更履歴を照合し要約</td><td class="hero">秒速の一次切り分け</td></tr>
+        <tr><th scope="row">オブザーバビリティ</th><td>考え方</td><td>「なぜ遅い・壊れたか」を外から推理できる状態</td><td class="hero">ログ＋メトリクス＋トレース</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この教材について</h4>
+    <ul>
+      <li>ホー先生とピヨのやさしい解説シリーズ第5話。ネットワーク監視・テレメトリー・AI トリアージを「平らな言葉」で構成した単一 HTML 教材です。</li>
+      <li><a href="./index.html">ポータル（全話一覧）へ戻る</a> ／ 社内勉強会やチーム展開に自由にご活用ください。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜4幕', p3: '第5〜6幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もうログもテレメトリーも AI トリアージもばっちりじゃな！ はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>
