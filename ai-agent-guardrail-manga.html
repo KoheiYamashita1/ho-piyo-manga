@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生とピヨのやさしい AI×ネットワーク教室 第4話「プロンプト・コンテキスト・ガードレール ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(24px, 4.8vw, 38px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+  .portal-back {
+    display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 800;
+    color: #1565c0; text-decoration: none;
+  }
+  .portal-back:hover { text-decoration: underline; }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この仕組み"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示 ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 22px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .modes { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="AIへの頼み方">
+  <header class="title">
+    <div class="series">ホー先生とピヨのやさしい AI×ネットワーク教室　第4話</div>
+    <h1>プロンプト・コンテキスト・ガードレール ってなに？
+      <small>〜AI エージェントに安心して仕事を任せる「3つのコツ」〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト全10問）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>第1〜3話で学んだ仕組みを活かし、実際に AI エージェントへ的確に指示を出して安全に運用するコツを「平らな言葉」でまとめました。
+      <br><a class="portal-back" href="./index.html">← ホー先生とピヨ全話一覧（ポータル）へ戻る</a>
+    </div>
+  </header>
+
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>インフラ＆開発歴 20 年のフクロウ。AI を「優秀だけど社内ルールをまだ知らない新人」に例えて教える達人。今日の合言葉は「<b>指示書・前提ノート・安全柵</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>GitHub・YAML・MCP までマスターしたひよこ。いざ AI エージェントに仕事を頼んでみたら、期待と違う答えが返ってきて困っている。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>AI に頼んだのに、なんかズレてる！？</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">いよいよ AI エージェントにネットワーク調査を頼んでみたピヨ。ところが……</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ AI に「ネットワーク直して」って頼んだら、なんか全然ちがう設定案が出てきちゃいました！ しかも存在しないコマンドまで混ぜてくるんです……</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">ハッハッハ、ピヨや。それは AI の頭が悪いからではなく、<em>「頼み方」「前提の渡し方」「安全柵の置き方」</em>の 3 つが足りなかっただけじゃよ！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：指示書（プロンプト）・前提ノート（コンテキスト）・安全柵（ガードレール）！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">全体マップ：AI エージェントに安心して仕事を任せる 3 つの仕組み</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">📝</span><b>指示書＋前提</b><small>プロンプト＆<br>コンテキスト</small></div>
+          <div class="act"><div class="verb">AI が考えて調査</div><div class="ar"></div><code>Agent</code><div class="say">ルールに沿って<br>MCP 等で実確認</div></div>
+          <div class="st stage"><span class="ic">🚧</span><b>安全柵＋関所</b><small>ガードレール＆<br>人の承認(HITL)</small></div>
+          <div class="act"><div class="verb">確認後に反映</div><div class="ar"></div><code>OK!</code><div class="say">監査ログも<br>しっかり残す</div></div>
+          <div class="st goal"><span class="ic">✅</span><b>安全な成果</b><small>正確・高速な<br>調査と変更案</small></div>
+        </div>
+        <div class="legend">
+          <span style="--dot:var(--c-work)">入力（指示と背景）</span>
+          <span style="--dot:var(--c-stage)">安全の仕組み</span>
+          <span style="--dot:#c8e6c9">安心して使える結果</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>プロンプト ― 優秀な新人への「仕事依頼メモ」</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">まず <b>プロンプト</b> って、AI に送る文章のことですよね？ どう書けばうまく伝わるんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">AI を<em>「すごく優秀だけど、今日入社したばかりの新人」</em>だと思ってごらん。「いい感じに直して」だけだと困るじゃろ？ <b>目的・前提・手順・出力の形</b>の 4 点を添えるだけで、精度が劇的に上がるんじゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：ぼんやり依頼 vs 伝わるプロンプト（4点セット）</div>
+        <div class="modes">
+          <div class="mode opt-b">
+            <h4>😵 ぼんやり依頼 <span class="eq">ズレやすい</span></h4>
+            「東京拠点のネットワークが遅いから原因調べて直して」<br>
+            <small>→ どの機器を見るか、変更していいか、どう報告するかが全部あいまい！</small>
+          </div>
+          <div class="mode opt-a">
+            <h4>✨ 伝わる依頼 <span class="eq">4点セット</span></h4>
+            ①<b>目的</b>：東京拠点の遅延原因を特定したい<br>
+            ②<b>前提</b>：対象は Meraki SW。本番変更は禁止<br>
+            ③<b>手順</b>：MCP でポートエラー率を GET して比較<br>
+            ④<b>形式</b>：原因候補トップ3を箇条書きで報告
+          </div>
+        </div>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">たしかに！ 人間の同僚に頼むときと同じで、「何をしてほしくて、何をしちゃダメか」をメモに書く感じですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>コンテキストとルール ― AI が毎回読む「引き継ぎノート」</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">でも毎回「うちの命名規則はこうで、変更前は必ず PR を出して……」って書くのは大変じゃないですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこで登場するのが <b>コンテキスト（背景情報）</b> と <b>ルール / スキル</b> じゃ！ 会社の決まりごとや定型手順をあらかじめ<em>「引き継ぎノート（ファイル）」</em>に書いておけば、AI が自動で読み込んで毎回その通りに動いてくれるぞい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">コンテキストまわりにまつわる 3 つの言葉</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>用語</th><th>身近な例え</th><th class="hero">ネットワーク運用での活かし方</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><b>コンテキスト</b></th><td>仕事を進めるための「背景資料・会話の流れ」</td><td class="hero">機器構成図、過去の障害履歴、現在の設定 YAML などを AI に渡す</td></tr>
+            <tr><th scope="row"><b>コンテキスト長</b></th><td>AI が一度に広げられる「作業机の広さ」</td><td class="hero">関係ない大量ログを全部貼ると机があふれる。必要な範囲に絞って渡すのがコツ</td></tr>
+            <tr><th scope="row"><b>ルール / スキル</b></th><td>チームの「業務マニュアル・手順書」</td><td class="hero">「本番変更は必ず PR」「YAML の命名規則」などをファイル化し再利用する</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="落とし穴と安全柵">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>ハルシネーションとガードレール</b><small>第3幕 もっともらしい勘違いへの対策／第4幕 安全柵と人の関所（HITL）</small></div>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>ハルシネーション ― AI の「もっともらしい勘違い」</div>
+    <div class="panel">
+      <span class="koma">4コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">さっき AI が「存在しないコマンド」を自信満々に教えてきたんですけど、あれは何だったんですか！？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">それが <b>ハルシネーション（幻覚）</b> じゃ！ AI は「次に来そうな自然な言葉」をつなぐのが得意なぶん、知らないことでも<em>もっともらしい答えを作ってしまいがち</em>なんじゃよ。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">ハルシネーションを防ぐ 3 つの実務テク</div>
+        <ol class="steps">
+          <li><b>「記憶」ではなく「実物」を見させる</b>：推測で答えさせず、MCP や API（GET）で実際の設定ファイルやログを読んでから答えさせる。</li>
+          <li><b>根拠（ファイル名・出力結果）をセットで出させる</b>：「どの設定の何行目を見て判断したか」を併記させると、人が一目で真偽を確認できる。</li>
+          <li><b>「わからないときは分からないと言う」と明記する</b>：情報が足りないときに無理やり埋めず、追加確認を促させる。</li>
+        </ol>
+      </div>
+
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">なるほど！ 記憶だけで答えさせず、「実際のログや設定を見てから報告して」と根拠をセットにするのが大事なんですね！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>ガードレールと HITL ― 暴走を防ぐ「安全柵と人の関所」</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">プロンプトに「本番を壊さないでね」って書いておけば、もう安心ですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこが落とし穴じゃ！ プロンプトのお願いは<em>「口約束」</em>にすぎない。本当に安全を守るには、そもそも物理的・システム的に危険な操作ができない<b>ガードレール（安全柵）</b>と、最後に人が確認する <b>HITL（Human-in-the-Loop）</b> が必須じゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">比べてみよう：「口約束」 vs 本物の「ガードレール」</div>
+        <div class="modes">
+          <div class="mode opt-b">
+            <h4>💬 プロンプトのお願い <span class="eq">口約束</span></h4>
+            「絶対に削除コマンドは実行しないでね」<br>
+            <small>→ 勘違いやプロンプトインジェクション（悪意ある文章）で破られる恐れあり。</small>
+          </div>
+          <div class="mode opt-a">
+            <h4>🛡️ システムのガードレール <span class="eq">物理的な柵</span></h4>
+            ・AI のトークンは <code>Read-Only</code> のみ<br>
+            ・本番ブランチへの直接 push を GitHub 側で禁止<br>
+            ・CI 自動検査＋人の承認（HITL）がないと反映不可
+          </div>
+        </div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：HITL（人が関所に入る）の安全な流れ</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">🤖</span><b>AI の調査・提案</b><small>Read-Only で調査<br>修正案の PR 作成</small></div>
+          <div class="act"><div class="verb">CI で自動検査</div><div class="ar"></div><code>Check</code><div class="say">文法・安全ルール<br>を自動テスト</div></div>
+          <div class="st pr"><span class="ic">👤</span><b>人の承認(HITL)</b><small>差分(diff)と根拠<br>を見て OK 判断</small></div>
+          <div class="act"><div class="verb">承認後に反映</div><div class="ar"></div><code>Deploy</code></div>
+          <div class="st goal"><span class="ic">🌐</span><b>安全に本番反映</b><small>事故ゼロ＆<br>履歴も完璧</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="運用とまとめ">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>育て方・監査ログとセリフ翻訳表</b><small>第5幕 監査ログとスモールスタート／第6幕 セリフ翻訳表／まとめ</small></div>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>監査ログとスモールスタート ― 少しずつ任せよう</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">ガードレールがあれば安心ですね！ うちのチームでも AI エージェント運用を始めるとき、どこから手をつけるのがおすすめですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">いきなり全部を自動化しようとせず、<b>「見るだけ（調査・要約）」→「変更案づくり（PR）」→「定型作業の自動反映」</b>と段階を踏むことじゃ！ そして<em>「誰が何を頼み、AI がどのツールを呼んだか」</em>を残す<b>監査ログ</b>があれば、あとから振り返りも改善もできるぞい。</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">無理なく始める AI 運用の 3 ステップ</div>
+        <ol class="steps">
+          <li><b>Step 1（見るだけ・調べるだけ）</b>：アラート要約や設定ファイルの差分チェックなど、失敗しても本番に影響しない業務から始める。</li>
+          <li><b>Step 2（提案は AI・承認は人）</b>：修正 YAML の作成や PR 作成を AI に任せ、人はレビューと承認（HITL）に集中する。</li>
+          <li><b>Step 3（実績と監査ログをもとに拡張）</b>：うまくいったプロンプトを「スキル（手順書）」としてチーム共有し、少しずつ対応範囲を広げる。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第6幕 ===== -->
+  <section class="chapter" id="ch6">
+    <div class="chapter-head"><span>第6幕</span>AI 運用会議の「よくあるセリフ」翻訳表</div>
+    <div class="panel">
+      <span class="koma">7コマ目</span>
+      <div class="fig">
+        <div class="fig-title">AI エージェント運用セリフ翻訳表（第4話編）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>会議や資料のセリフ</th><th class="hero">平らな言葉に翻訳すると？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「コンテキストが不足しています」</th><td class="hero">AI に前提資料や社内ルールを渡し忘れていて、推測で答えてしまっています</td></tr>
+            <tr><th scope="row">「ハルシネーションに注意して」</th><td class="hero">AI がもっともらしい勘違いをするので、必ず実際のログや設定で裏付けを取ろう</td></tr>
+            <tr><th scope="row">「プロンプトではなくガードレールで守ろう」</th><td class="hero">口約束のお願いだけに頼らず、権限制限や CI 検査という物理的な安全柵を置こう</td></tr>
+            <tr><th scope="row">「本番変更は HITL を必須にしよう」</th><td class="hero">本番を書き換える直前には、必ず人間が差分を見て承認する関所を入れよう</td></tr>
+            <tr><th scope="row">「よく使う指示をスキル化しよう」</th><td class="hero">うまくいった頼み方をチーム共通の手順書ファイルにして、誰でも同じ品質で使えるようにしよう</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>プロンプト</b>は優秀な新人への「仕事依頼メモ」。<b>目的・前提・手順・出力形式</b>の 4 点セットで伝わりやすくなる。</li>
+      <li><b>コンテキスト</b>は背景資料、<b>ルール / スキル</b>は引き継ぎノート。毎回同じ説明を書かずにチームで共有できる。</li>
+      <li><b>ハルシネーション</b>（もっともらしい勘違い）を防ぐには、実データ（MCP / GET）と根拠をセットで確認させる。</li>
+      <li>「壊さないでね」という口約束だけでなく、<b>ガードレール（権限制限・CI検査）</b>と <b>HITL（人の承認）</b>で仕組みとして守る。</li>
+      <li><b>監査ログ</b>を残しつつ、まずは「見るだけ・調べるだけ」のスモールスタートで育てていく！</li>
+    </ol>
+    <div class="hanamaru">💮 はなまる！　―― 第4話 おしまい ――</div>
+  </section>
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解と解説がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、第4話の仕上げテストじゃ！ 「指示書・前提ノート・安全柵」の 3 つのコツを思い出して全10問に挑戦じゃぞい。</div>
+      </div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-happy"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">プロンプト、コンテキスト、ガードレール、HITL……よし、満点ねらうぞー！</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <!-- Q1 -->
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">AI エージェントに的確な仕事を頼む「プロンプトの4点セット」として最も適切な組み合わせは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>目的・前提条件・手順・出力形式</button>
+        <button type="button" class="choice" data-key="B">機器の購入価格・天気・昼食のメニュー・挨拶</button>
+        <button type="button" class="choice" data-key="C">「いい感じにお願い」の一言だけ</button>
+        <button type="button" class="choice" data-key="D">管理者パスワード・秘密鍵・社員番号・住所</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>優秀な新人への依頼メモと同じで、「目的・前提・手順・出力形式」を添えると精度がグッと上がるぞい。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">AI に渡す「コンテキスト」とは、平らな言葉で言うと何のこと？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">ネットワークケーブルの太さ</button>
+        <button type="button" class="choice" data-key="B" data-correct>AI が判断するために参照する「背景資料・構成情報・会話の文脈」</button>
+        <button type="button" class="choice" data-key="C">ルーターの再起動ボタン</button>
+        <button type="button" class="choice" data-key="D">モニターの画面解像度</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>背景資料や設定情報など、判断の材料になる文脈がコンテキストじゃ。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">コンテキストウィンドウ（作業机の広さ）を意識した良い使い方はどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">関係のない過去1年分の全ログをとりあえず丸ごと貼り付ける</button>
+        <button type="button" class="choice" data-key="B" data-correct>調査に関係のある設定や時間帯のログに絞って渡す</button>
+        <button type="button" class="choice" data-key="C">一切の情報を渡さず、AI の勘だけで当てさせる</button>
+        <button type="button" class="choice" data-key="D">同じ文章を10回コピーして貼り付ける</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>机の上に関係ない書類があふれると大事な情報を見落とすのと同じじゃ。必要な範囲に絞るのがコツぞい。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">チームの命名規則や定番の調査手順を「ルール / スキル」としてファイル化しておくメリットは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>毎回同じ説明を手打ちせず、チーム全員が同じ品質で AI を使える</button>
+        <button type="button" class="choice" data-key="B">インターネット回線の速度が2倍になる</button>
+        <button type="button" class="choice" data-key="C">ネットワーク機器の電源が不要になる</button>
+        <button type="button" class="choice" data-key="D">人間が一切レビューしなくてよくなる</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>「引き継ぎノート」として再利用できるのがルールやスキルの大きな強みじゃ。<br><a href="#ch2">→ 第2幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">AI が存在しないコマンドや事実と異なる内容を、自信満々に答えてしまう現象を何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">ポーリング</button>
+        <button type="button" class="choice" data-key="B">インデント</button>
+        <button type="button" class="choice" data-key="C" data-correct>ハルシネーション</button>
+        <button type="button" class="choice" data-key="D">コンフリクト</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>もっともらしい勘違いをしてしまう現象をハルシネーションと呼ぶぞい。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q6 -->
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">ハルシネーションを減らすための対策として「正しい」ものはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">AI の記憶だけを信じて、実際の設定ファイルは見せない</button>
+        <button type="button" class="choice" data-key="B" data-correct>MCP や API（GET）で実際のデータを取得させ、根拠（ファイル名や出力）を添えて報告させる</button>
+        <button type="button" class="choice" data-key="C">「わからない」と言うことを禁止し、必ず何か答えさせる</button>
+        <button type="button" class="choice" data-key="D">出力結果を一切チェックせず本番に適用する</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>実データを見させて根拠をセットで出させるのが、勘違いを防ぐ一番の近道じゃ！<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q7 -->
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">プロンプトに「本番を消さないでね」と書くだけでは不十分で、システム側の「ガードレール」が必要な理由は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>プロンプトのお願いは口約束にすぎず、勘違いや想定外の入力で破られる恐れがあるため</button>
+        <button type="button" class="choice" data-key="B">AI は日本語の「ないでね」を読めないため</button>
+        <button type="button" class="choice" data-key="C">ガードレールを使うと電気代が無料になるため</button>
+        <button type="button" class="choice" data-key="D">プロンプトは10文字までしか書けないため</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>Read-Only 権限やブランチ保護・CI 検査など、仕組みで防ぐ「物理的な安全柵」が本物のガードレールじゃ。<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q8 -->
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">「HITL（Human-in-the-Loop）」とは、どのような運用スタイルを指す？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">AI を一切使わず、すべて手作業で設定する</button>
+        <button type="button" class="choice" data-key="B">本番変更まで含めて100% AI だけで自動実行する</button>
+        <button type="button" class="choice" data-key="C" data-correct>AI が調査や変更案づくりを行い、本番反映などの重要な関所では必ず人間が確認・承認する</button>
+        <button type="button" class="choice" data-key="D">監視ツールをループ接続して通信をテストする</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>AI のスピードと人の責任ある判断を組み合わせるのが HITL じゃな！<br><a href="#ch4">→ 第4幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q9 -->
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">AI エージェント運用で「監査ログ」を残しておく一番の目的は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">ハードディスクの空き容量を早く使い切るため</button>
+        <button type="button" class="choice" data-key="B" data-correct>「誰が何を指示し、AI がどのツールや API を呼んだか」を後から追跡・検証できるようにするため</button>
+        <button type="button" class="choice" data-key="C">AI の文字の色をカラフルにするため</button>
+        <button type="button" class="choice" data-key="D">社員証（トークン）をログに記録して共有するため</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>万が一のトラブル調査やセキュリティ監査のために、操作の足跡を残すことがとても大事じゃよ（トークン自体はログに出さないようにマスクするぞい）。<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <!-- Q10 -->
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第5幕</span></div>
+      <div class="q-text">チームに AI エージェント運用を導入するときの、最も安全で現実的な始め方は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>まずは「見るだけ（調査・要約）」から始め、次に「PR作成＋人の承認」へと段階的に広げる</button>
+        <button type="button" class="choice" data-key="B">初日から全拠点のファイアウォール自動書き換えを許可する</button>
+        <button type="button" class="choice" data-key="C">ルールもガードレールも作らず、全員の個人アカウントで自由に本番操作させる</button>
+        <button type="button" class="choice" data-key="D">完璧な全自動システムが3年後に完成するまで一切使わない</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>小さく安全に始めて、うまくいった型をスキル化して広げていく「スモールスタート」が成功の秘訣じゃ！<br><a href="#ch5">→ 第5幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="result">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解！</div>
+      <p class="msg"></p>
+      <ul class="r-miss"></ul>
+      <button type="button" class="quiz-reset">もう一度挑戦する</button>
+    </div>
+  </section>
+
+  <!-- ===== 早見表 ===== -->
+  <section class="appendix">
+    <h2>📖 AI エージェント運用用語 早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>平らな言葉での意味</th><th class="hero">例え・キーワード</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">プロンプト</th><td>指示</td><td>AI に渡す依頼文。目的・前提・手順・形式を書くと的確</td><td class="hero">優秀な新人への仕事依頼メモ</td></tr>
+        <tr><th scope="row">コンテキスト</th><td>前提</td><td>AI が判断に使う背景資料・設定・会話の流れ</td><td class="hero">机の上に広げる参考資料</td></tr>
+        <tr><th scope="row">ルール / スキル</th><td>標準化</td><td>社内規約や定番手順をファイル化して再利用する仕組み</td><td class="hero">チーム共通の引き継ぎノート</td></tr>
+        <tr><th scope="row">ハルシネーション</th><td>リスク</td><td>AI が事実でないことをもっともそうに答える現象</td><td class="hero">実データと根拠で確認！</td></tr>
+        <tr><th scope="row">ガードレール</th><td>安全策</td><td>権限制限や CI 検査など、仕組み側で危険を防ぐ制御</td><td class="hero">口約束ではなく物理的な安全柵</td></tr>
+        <tr><th scope="row">HITL</th><td>運用</td><td>Human-in-the-Loop。重要な変更前に必ず人が承認する</td><td class="hero">本番前の「人の関所」</td></tr>
+        <tr><th scope="row">監査ログ</th><td>記録</td><td>誰の指示で AI がどの操作をしたかを残す履歴</td><td class="hero">振り返り・監査の足跡</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この教材について</h4>
+    <ul>
+      <li>ホー先生とピヨのやさしい解説シリーズ第4話。AI エージェントへの指示の出し方と安全な運用設計を「平らな言葉」で構成した単一 HTML 教材です。</li>
+      <li><a href="./index.html">ポータル（全話一覧）へ戻る</a> ／ 外部ライブラリを使わずブラウザだけで動作するため、社内勉強会やチーム展開に自由にご活用ください。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜4幕', p3: '第5〜6幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もう AI エージェントへの指示もガードレールもばっちりじゃな！ はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>

@@ -4,9 +4,10 @@ AIエージェントと一緒にネットワーク運用やチーム開発を進
 
 ## 🌐 ブラウザでそのまま読む（GitHub Pages）
 
-- **ポータル（全3話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/
+- **ポータル（全4話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/
 - **第1話（Git / GitHub）**: https://koheiyamashita1.github.io/ho-piyo-manga/github-terms-manga.html
 - **第2話（YAML / JSON / CI/CD）**: https://koheiyamashita1.github.io/ho-piyo-manga/nac-terms-manga.html
 - **第3話（API / Webhook / MCP）**: https://koheiyamashita1.github.io/ho-piyo-manga/mcp-api-manga.html
+- **第4話（プロンプト / コンテキスト / ガードレール）**: https://koheiyamashita1.github.io/ho-piyo-manga/ai-agent-guardrail-manga.html
 
 外部ライブラリなしの単一HTMLファイルなので、PC・スマホどちらでもそのまま開いて読めます。社内勉強会やオンボーディングにぜひご自由にご活用ください！
