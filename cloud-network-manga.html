@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 表示モードの判定。?view=pc / ?view=mobile または画面下の切替ボタンで上書きできる */
+  (() => {
+    const ua = navigator.userAgent;
+    const uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile === true)
+      || /iPhone|iPod|Android.+Mobile|Windows Phone|IEMobile|BlackBerry|BB10|Opera Mini|Mobile Safari/i.test(ua);
+    let forced = new URLSearchParams(location.search).get('view');
+    if (forced !== 'pc' && forced !== 'mobile') {
+      try { forced = sessionStorage.getItem('manga-view'); } catch (e) { forced = null; }
+    }
+    const root = document.documentElement;
+    root.classList.add('js');
+    root.dataset.uaMobile = uaMobile ? '1' : '0';
+    const apply = () => {
+      const narrow = window.matchMedia('(max-width: 640px)').matches;
+      const mobile = forced === 'mobile' || (forced !== 'pc' && (uaMobile || narrow));
+      root.classList.toggle('m', mobile);
+    };
+    window.__mangaView = {
+      set(v) { forced = v; try { sessionStorage.setItem('manga-view', v); } catch (e) {} apply(); },
+      get mobile() { return root.classList.contains('m'); },
+    };
+    apply();
+    window.matchMedia('(max-width: 640px)').addEventListener('change', apply);
+  })();
+</script>
+<title>ホー先生とピヨのやさしい AI×ネットワーク教室 第10話「クラウドプロバイダー・クラウドNW・Terraform ってなに？」</title>
+<style>
+  :root {
+    --ink: #222;
+    --paper: #fffdf7;
+    --teacher: #8d6e63;
+    --student: #ffd84d;
+    --accent: #ff7043;
+    --cisco: #049fd9;
+    --green: #43a047;
+    --soft: #f3efe6;
+    --c-work: #fff3e0;
+    --c-stage: #e3f2fd;
+    --c-local: #e8f5e9;
+    --c-remote: #f3e5f5;
+    --c-pr: #fffde7;
+    --c-bad: #ffebee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle, #e9e2d0 1px, transparent 1.4px) 0 0 / 14px 14px,
+      #f7f2e7;
+    line-height: 1.75;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 16px 80px; overflow-x: clip; }
+
+  /* ---------- header ---------- */
+  .title {
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 8px 8px 0 var(--ink);
+    padding: 28px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .title::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-conic-gradient(from 0deg at 92% 10%, transparent 0 6deg, rgba(255,216,77,.25) 6deg 12deg);
+    pointer-events: none;
+  }
+  .title .series { font-size: 14px; letter-spacing: .1em; color: #6d4c41; font-weight: 700; }
+  .title h1 { margin: 6px 0 4px; font-size: clamp(24px, 4.8vw, 38px); line-height: 1.25; }
+  .title h1 small { display: block; font-size: .5em; color: var(--accent); margin-top: 6px; }
+  .title .heroes { display: flex; gap: 10px; position: relative; z-index: 1; margin-top: 14px; }
+  .title .heroes svg { width: 96px; height: 96px; }
+  .source {
+    font-size: 12.5px; color: #555; margin-top: 12px; position: relative; z-index: 1;
+    border-top: 1px dashed #bbb; padding-top: 10px;
+  }
+  .portal-back {
+    display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 800;
+    color: #1565c0; text-decoration: none;
+  }
+  .portal-back:hover { text-decoration: underline; }
+
+  /* ---------- character cards ---------- */
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 8px; }
+  .card {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 14px;
+    display: flex; gap: 14px; padding: 14px; align-items: center;
+  }
+  .card svg { width: 92px; height: 92px; flex: none; }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card .role { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; display: inline-block; margin-bottom: 4px; }
+  .card.teacher .role { background: var(--teacher); }
+  .card.student .role { background: #e0a800; }
+  .card p { margin: 4px 0 0; font-size: 13.5px; }
+  .faces { display: flex; gap: 4px; margin-top: 6px; }
+  .faces svg { width: 38px; height: 38px; }
+
+  /* ---------- chapter / panels ---------- */
+  .chapter { margin-top: 44px; }
+  .chapter-head {
+    display: inline-block; background: var(--ink); color: #fff;
+    padding: 6px 34px 6px 14px; font-weight: 800; font-size: 18px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+  .chapter-head span { color: var(--student); margin-right: 8px; }
+  .panel {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    margin-top: 14px;
+    padding: 18px 18px 10px;
+    position: relative;
+  }
+  .panel .koma {
+    position: absolute; top: -12px; right: 12px; background: #fff;
+    border: 2px solid var(--ink); font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 99px;
+  }
+
+  /* ---------- dialogue ---------- */
+  .line { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
+  .line .face { width: 64px; height: 64px; flex: none; }
+  .line .who { font-size: 11px; font-weight: 700; text-align: center; margin-top: -4px; }
+  .line .avatar { flex: none; }
+  .bubble {
+    position: relative; background: #fff; border: 2.5px solid var(--ink);
+    border-radius: 18px; padding: 10px 14px; max-width: 78%; font-size: 15.5px;
+  }
+  .teacher-line .bubble::before, .teacher-line .bubble::after,
+  .student-line .bubble::before, .student-line .bubble::after {
+    content: ""; position: absolute; top: 18px; border-style: solid;
+  }
+  .teacher-line .bubble::before { left: -14px; border-width: 8px 14px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+  .teacher-line .bubble::after  { left: -9.5px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; top: 20px; }
+  .student-line { flex-direction: row-reverse; }
+  .student-line .bubble { background: #fff8d6; }
+  .student-line .bubble::before { right: -14px; border-width: 8px 0 8px 14px; border-color: transparent transparent transparent var(--ink); }
+  .student-line .bubble::after  { right: -9.5px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff8d6; top: 20px; }
+  .bubble.shout {
+    border-radius: 6px; font-weight: 800; font-size: 17px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .bubble.think { border-style: dashed; }
+  .bubble b { color: #c62828; }
+  .bubble em { font-style: normal; background: linear-gradient(transparent 60%, #ffe066 60%); }
+
+  .narration {
+    background: var(--ink); color: #fff; font-size: 13.5px; padding: 6px 12px;
+    display: inline-block; margin: 4px 0 8px; border-radius: 2px;
+  }
+
+  /* ---------- figures ---------- */
+  .fig {
+    border: 2.5px dashed #9e9e9e; border-radius: 10px; background: #fff;
+    padding: 14px; margin: 10px 0 16px;
+  }
+  .fig-title { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .fig-title::before { content: "▶ "; color: var(--accent); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 6px 8px; vertical-align: top; }
+  table.cmp thead th { background: var(--soft); }
+  table.cmp thead th.hero { background: #e1f5fe; color: #01579b; }
+  table.cmp td.hero { background: #f3fbff; font-weight: 700; }
+  table.cmp th[scope=row] { background: #fafafa; white-space: nowrap; }
+  .tbl-scroll { overflow-x: auto; }
+
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mode { border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13.5px; }
+  .mode h4 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mode.opt-a { border-color: #1e88e5; }
+  .mode.opt-b { border-color: #8e24aa; }
+  .mode .eq { font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: #fff; }
+  .mode.opt-a .eq { background: #1e88e5; }
+  .mode.opt-b .eq { background: #8e24aa; }
+
+  ol.steps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; font-size: 13.5px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 6px 8px 6px 40px; border-bottom: 1px dotted #ccc; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  }
+
+  .warn-list { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .warn-list li { margin: 3px 0; }
+  .warn-list li::marker { content: "⚠ "; }
+
+  .note { font-size: 12px; color: #666; margin-top: 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #263238; color: #eceff1; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+  pre.term-out {
+    background: #263238; color: #eceff1; font-family: Menlo, Consolas, monospace; font-size: 12.5px;
+    padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 6px 0;
+  }
+
+  /* ---------- 状態遷移図（丸＝状態、矢印＝動作） ---------- */
+  .sd { display: flex; align-items: center; justify-content: center; padding: 8px 0 4px; }
+  .st {
+    flex: none; width: 116px; height: 116px; border-radius: 50%;
+    border: 3px solid var(--ink); background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; font-size: 11.5px; line-height: 1.35; padding: 10px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.18);
+  }
+  .st .ic { font-size: 22px; line-height: 1.1; }
+  .st b { font-size: 12.5px; display: block; margin: 2px 0; }
+  .st code { font-size: 10px; padding: 0 3px; }
+  .st small { color: #555; font-size: 10px; display: block; }
+  .st.work   { background: var(--c-work); }
+  .st.stage  { background: var(--c-stage); }
+  .st.local  { background: var(--c-local); }
+  .st.remote { background: var(--c-remote); border-style: double; border-width: 5px; }
+  .st.pr     { background: var(--c-pr); }
+  .st.bad    { background: var(--c-bad); border-color: #c62828; }
+  .st.goal   { background: #c8e6c9; border-color: #2e7d32; }
+  .act {
+    flex: 1 1 0; min-width: 84px; max-width: 190px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 0 4px;
+  }
+  .act .verb { font-weight: 900; font-size: 15px; color: var(--accent); line-height: 1.3; }
+  .act .verb::before { content: "この仕組み"; display: block; font-size: 10px; color: #777; font-weight: 700; }
+  .act .ar { width: 100%; height: 16px; position: relative; margin: 3px 0; }
+  .act .ar::before { content: ""; position: absolute; left: 0; right: 14px; top: 6px; height: 4px; background: var(--ink); border-radius: 2px; }
+  .act .ar::after  { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent var(--ink); }
+  .act.dashed .ar::before { background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .act.red .verb { color: #c62828; }
+  .act.red .ar::before { background: #c62828; }
+  .act.red .ar::after { border-left-color: #c62828; }
+  .act code { white-space: normal; text-align: center; }
+  .act .say { font-size: 11px; color: #555; margin-top: 2px; line-height: 1.4; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; margin-top: 8px; justify-content: center; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 4px; vertical-align: -2px; background: var(--dot); }
+
+  /* ---------- summary ---------- */
+  .summary {
+    margin-top: 44px; background: #fffbe6; border: 4px double var(--ink); border-radius: 12px; padding: 18px 20px;
+  }
+  .summary h2 { margin: 0 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .summary h2 svg { width: 56px; height: 56px; }
+  .summary ol { margin: 0; padding-left: 1.4em; }
+  .summary li { margin: 6px 0; }
+  .hanamaru { text-align: right; font-weight: 800; color: #d81b60; font-size: 18px; }
+
+  .appendix { margin-top: 30px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 16px 18px; }
+  .appendix h2 { margin: 0 0 10px; font-size: 20px; }
+
+  .footer { margin-top: 30px; font-size: 12px; color: #555; background: var(--paper); border: 2px solid #bbb; border-radius: 8px; padding: 12px 14px; }
+  .footer h4 { margin: 0 0 4px; font-size: 13px; }
+  .footer ul { margin: 0; padding-left: 1.2em; }
+
+  /* ---------- ページ送り ---------- */
+  .js .page { display: none; }
+  .js .page.active { display: block; animation: turn .35s ease-out; }
+  @keyframes turn {
+    from { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(24px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .pager-tabs {
+    position: sticky; top: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: rgba(247,242,231,.94); backdrop-filter: blur(4px);
+    padding: 8px 0; margin: -16px 0 16px; border-bottom: 2px solid var(--ink);
+  }
+  .pager-tabs button {
+    font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 8px 8px 2px 2px; background: #fff;
+    padding: 4px 6px; line-height: 1.35; color: var(--ink);
+  }
+  .pager-tabs button small { display: block; font-size: 10.5px; font-weight: 700; color: #777; }
+  .pager-tabs button[aria-current="page"] { background: var(--ink); color: #fff; box-shadow: 3px 3px 0 var(--accent); }
+  .pager-tabs button[aria-current="page"] small { color: var(--student); }
+  .pager-tabs button.quiz-tab { border-color: var(--accent); }
+  .page-head {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  }
+  .page-head .pg-no { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; padding: 1px 10px; border-radius: 99px; }
+  .page-head b { font-size: 22px; }
+  .page-head small { font-size: 12.5px; color: #666; flex-basis: 100%; }
+  .pager-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 36px; }
+  .pager-foot button {
+    font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; padding: 12px 14px;
+    border: 3px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  }
+  .pager-foot button:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .pager-foot button:disabled { visibility: hidden; }
+  .pager-foot .next { background: var(--student); text-align: right; }
+  .pager-foot .prev { text-align: left; }
+  .pager-foot .count { font-weight: 800; font-size: 14px; }
+  .pager-foot button small { display: block; font-size: 11px; color: #555; }
+
+  /* ---------- 確認テスト ---------- */
+  .quiz-intro { margin-top: 18px; }
+  .score-board {
+    position: sticky; top: var(--tabs-h, 64px); z-index: 5; margin: 14px 0 6px;
+    background: #263238; color: #fff; border-radius: 10px; padding: 8px 14px;
+    display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap;
+  }
+  .score-board b { color: var(--student); font-size: 18px; }
+  .score-board .bar { flex: 1 1 160px; height: 10px; background: #455a64; border-radius: 99px; overflow: hidden; }
+  .score-board .bar i { display: block; height: 100%; width: 0; background: var(--student); transition: width .3s; }
+  .score-board button { font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; border: 0; border-radius: 6px; padding: 4px 10px; background: #fff; color: #263238; }
+  .q {
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px 12px; margin-top: 16px;
+  }
+  .q-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-no { background: var(--ink); color: #fff; font-weight: 900; font-size: 14px; padding: 1px 10px; border-radius: 6px; }
+  .q-from { font-size: 11.5px; font-weight: 700; color: #6d4c41; background: var(--soft); border-radius: 99px; padding: 0 8px; }
+  .q-text { font-weight: 800; font-size: 15.5px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .choice {
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink);
+    border: 2.5px solid var(--ink); border-radius: 10px; background: #fff; padding: 8px 12px 8px 40px; position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.2); transition: transform .08s;
+  }
+  .choice::before {
+    content: attr(data-key); position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-weight: 900; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .choice:hover:not(:disabled) { background: #fffbe6; transform: translate(-1px,-1px); }
+  .choice:disabled { cursor: default; }
+  .choice.correct { background: #e8f5e9; border-color: #2e7d32; }
+  .choice.correct::before { content: "○"; background: #2e7d32; color: #fff; }
+  .choice.wrong { background: #ffebee; border-color: #c62828; animation: shake .3s; }
+  .choice.wrong::before { content: "×"; background: #c62828; color: #fff; }
+  .choice.dim { opacity: .5; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .feedback { display: none; margin-top: 10px; }
+  .q.answered .feedback { display: flex; }
+  .feedback .bubble { max-width: 100%; flex: 1; }
+  .feedback .verdict { font-weight: 900; font-size: 18px; margin-right: 6px; }
+  .q.ok .verdict { color: #2e7d32; }
+  .q.ng .verdict { color: #c62828; }
+  .q.ok { border-color: #2e7d32; }
+  .q.ng { border-color: #c62828; }
+  .feedback a { color: #1565c0; font-weight: 700; font-size: 13px; }
+  .result {
+    display: none; margin-top: 22px; text-align: center; background: #fffbe6; border: 4px double var(--ink); border-radius: 14px; padding: 18px;
+  }
+  .result.show { display: block; animation: turn .4s ease-out; }
+  .result svg { width: 96px; height: 96px; }
+  .result .big { font-size: 34px; font-weight: 900; }
+  .result .msg { font-size: 15px; }
+  .result ul { text-align: left; display: inline-block; font-size: 13.5px; margin: 8px 0 0; }
+  .result button { margin-top: 10px; font: inherit; font-weight: 800; cursor: pointer; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 10px; background: var(--student); box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ---------- スマホ表示 ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a { -webkit-tap-highlight-color: rgba(255,112,67,.25); }
+  .view-switch { text-align: center; font-size: 12px; color: #777; margin-top: 18px; }
+  .view-switch button { font: inherit; font-size: 12px; background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .swipe-hint { display: none; }
+
+  .m body { line-height: 1.7; }
+  .m .wrap { padding: 12px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .m .title { padding: 16px 14px 14px; box-shadow: 5px 5px 0 var(--ink); }
+  .m .title h1 { font-size: 22px; }
+  .m .title .heroes svg { width: 64px; height: 64px; }
+  .m .source { font-size: 11.5px; }
+  .m .cast, .m .modes { grid-template-columns: 1fr; }
+  .m .card { padding: 10px; gap: 10px; }
+  .m .card > svg { width: 64px; height: 64px; }
+  .m .faces svg { width: 32px; height: 32px; }
+  .m .card > div { min-width: 0; }
+  .m .card p { font-size: 13px; }
+  .m .chapter { margin-top: 30px; }
+  .m .chapter-head { font-size: 15.5px; padding: 5px 26px 5px 10px; }
+  .m .panel { padding: 16px 10px 6px; }
+  .m .line { gap: 6px; margin: 8px 0 12px; }
+  .m .line .face { width: 44px; height: 44px; }
+  .m .line .who { font-size: 10px; }
+  .m .bubble { max-width: calc(100% - 58px); font-size: 14.5px; padding: 8px 11px; border-radius: 14px; }
+  .m .bubble.shout { font-size: 15.5px; }
+  .m .teacher-line .bubble::before, .m .student-line .bubble::before { top: 14px; }
+  .m .teacher-line .bubble::after,  .m .student-line .bubble::after  { top: 16px; }
+  .m .narration { font-size: 12.5px; }
+  .m .fig { padding: 10px 8px; }
+  .m .fig-title { font-size: 13.5px; }
+  .m .note { font-size: 12px; }
+
+  .m .sd { flex-direction: column; }
+  .m .st { width: 132px; height: 132px; }
+  .m .st b { font-size: 13.5px; }
+  .m .st small { font-size: 11px; }
+  .m .act {
+    max-width: none; width: 100%; min-width: 0; padding: 4px 0;
+    display: grid; grid-template-columns: 1fr 16px 1fr; column-gap: 12px; row-gap: 3px; align-items: center; align-content: center;
+  }
+  .m .act .verb { grid-column: 1; grid-row: 1 / span 3; text-align: right; font-size: 15px; }
+  .m .act .ar { grid-column: 2; grid-row: 1 / span 3; width: 16px; height: 52px; margin: 0; }
+  .m .act .ar ~ * { grid-column: 3; justify-self: start; text-align: left; margin: 0; }
+  .m .act .ar::before { left: 6px; right: auto; top: 0; bottom: 14px; width: 4px; height: auto; }
+  .m .act .ar::after { right: auto; left: 0; top: auto; bottom: 0; border-width: 16px 8px 0 8px; border-color: var(--ink) transparent transparent transparent; }
+  .m .act.red .ar::after { border-color: #c62828 transparent transparent transparent; }
+  .m .act.dashed .ar::before { background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 13px); }
+  .m .legend { justify-content: flex-start; }
+
+  .m table.cmp, .m table.cmp tbody, .m table.cmp tr, .m table.cmp td, .m table.cmp th { display: block; width: 100%; }
+  .m table.cmp thead { display: none; }
+  .m table.cmp tr { border: 2px solid var(--ink); border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+  .m table.cmp th, .m table.cmp td { border: 0; border-top: 1px dotted #ccc; padding: 6px 10px; }
+  .m table.cmp th[scope=row] { border-top: 0; background: var(--soft); font-size: 14px; white-space: normal; }
+  .m table.cmp td::before { content: attr(data-label); display: block; font-size: 10.5px; font-weight: 700; color: #888; }
+  .m table.cmp td.hero { font-weight: 700; }
+
+  .m pre.term-out { font-size: 11.5px; }
+
+  .m .pager-tabs { margin: -12px -10px 12px; padding: 6px 8px; gap: 4px; }
+  .m .pager-tabs button { font-size: 11.5px; padding: 6px 2px; min-height: 44px; }
+  .m .pager-tabs button small { display: none; }
+  .m .page-head { padding: 10px 12px; }
+  .m .page-head b { font-size: 18px; }
+  .m .pager-foot { grid-template-columns: 1fr 1fr; margin-top: 26px; }
+  .m .pager-foot .count { display: none; }
+  .m .pager-foot button { min-height: 56px; font-size: 14px; padding: 10px; }
+  .m .swipe-hint { display: block; text-align: center; font-size: 11.5px; color: #888; margin-top: 8px; }
+
+  .m .score-board { top: var(--tabs-h, 56px); font-size: 12.5px; gap: 10px; padding: 8px 10px; }
+  .m .choices { grid-template-columns: 1fr; }
+  .m .choice { font-size: 14.5px; min-height: 48px; padding: 10px 12px 10px 42px; }
+  .m .q { padding: 12px 10px; }
+  .m .q-text { font-size: 15px; }
+  .m .result .big { font-size: 28px; }
+
+  /* ---------- トップページへ戻るボタン ---------- */
+  .top-nav {
+    display: flex; justify-content: flex-start; margin: 0 0 18px;
+  }
+  .top-nav-foot {
+    display: flex; justify-content: center; margin: 18px 0 4px;
+  }
+  .home-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    text-decoration: none; color: var(--ink); background: var(--paper);
+    border: 2.5px solid var(--ink); border-radius: 99px;
+    padding: 6px 14px; font-size: 13px; font-weight: 800;
+    box-shadow: 3px 3px 0 var(--ink);
+    transition: transform .1s, box-shadow .1s, background .1s;
+  }
+  .home-btn:hover {
+    background: var(--student); transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .m .top-nav { margin: 0 0 12px; }
+  .m .home-btn { font-size: 12.5px; padding: 7px 14px; min-height: 40px; }
+</style>
+</head>
+<body>
+
+<!-- ============ キャラクター SVG 定義 ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="teacher-base">
+      <ellipse cx="50" cy="60" rx="36" ry="36" fill="#8d6e63" stroke="#4e342e" stroke-width="2.5"/>
+      <ellipse cx="50" cy="74" rx="21" ry="19" fill="#efe3d6"/>
+      <path d="M41 70 q3 3 6 0 M53 70 q3 3 6 0 M47 79 q3 3 6 0" stroke="#bfa58f" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="17" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(12 17 66)"/>
+      <ellipse cx="83" cy="66" rx="7" ry="15" fill="#6d4c41" transform="rotate(-12 83 66)"/>
+      <circle cx="36" cy="49" r="13" fill="#fff"/>
+      <circle cx="64" cy="49" r="13" fill="#fff"/>
+      <path d="M45.5 58 L54.5 58 L50 66 Z" fill="#ffb300" stroke="#e65100" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 24 L50 14 L74 24 L50 33 Z" fill="#37474f" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="40" y="26" width="20" height="8" rx="2" fill="#37474f"/>
+      <path d="M70 24 L72 38" stroke="#fbc02d" stroke-width="2.2"/>
+      <circle cx="72" cy="39" r="2.8" fill="#fbc02d"/>
+    </g>
+    <g id="teacher-glasses">
+      <circle cx="36" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <circle cx="64" cy="49" r="14" fill="none" stroke="#37474f" stroke-width="2.8"/>
+      <path d="M48.5 47 q1.5 -2 3 0" stroke="#37474f" stroke-width="2.6" fill="none"/>
+    </g>
+    <symbol id="teacher-normal" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="50" r="5.5" fill="#3e2723"/><circle cx="65" cy="50" r="5.5" fill="#3e2723"/>
+      <circle cx="39" cy="48" r="1.8" fill="#fff"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-smile" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0 M57 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="25" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <ellipse cx="75" cy="62" rx="5" ry="3" fill="#ff8a80" opacity=".7"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+    <symbol id="teacher-wink" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <path d="M29 51 q7 -8 14 0" stroke="#3e2723" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="65" cy="50" r="5.5" fill="#3e2723"/><circle cx="67" cy="48" r="1.8" fill="#fff"/>
+      <use href="#teacher-glasses"/>
+      <path d="M86 20 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 Z" fill="#ffd54f" stroke="#f57f17" stroke-width="1"/>
+    </symbol>
+    <symbol id="teacher-serious" viewBox="0 0 100 100">
+      <use href="#teacher-base"/>
+      <circle cx="37" cy="51" r="5" fill="#3e2723"/><circle cx="63" cy="51" r="5" fill="#3e2723"/>
+      <path d="M25 36 L44 41 M75 36 L56 41" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+      <use href="#teacher-glasses"/>
+    </symbol>
+
+    <g id="student-base">
+      <path d="M48 22 q-8 -12 0 -16 q-1 7 5 9 q2 -8 9 -7 q-6 5 -5 14 Z" fill="#fbc02d" stroke="#e0a800" stroke-width="1.5"/>
+      <circle cx="50" cy="58" r="36" fill="#ffd84d" stroke="#e0a800" stroke-width="2.5"/>
+      <ellipse cx="15" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(20 15 66)"/>
+      <ellipse cx="85" cy="66" rx="6" ry="11" fill="#ffca28" stroke="#e0a800" stroke-width="1.5" transform="rotate(-20 85 66)"/>
+      <ellipse cx="27" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <ellipse cx="73" cy="66" rx="6" ry="4" fill="#ff8a80" opacity=".75"/>
+      <g transform="translate(64 78) rotate(-12)">
+        <path d="M0 0 L6 -4 L6 8 L0 12 Z" fill="#ffeb3b" stroke="#333" stroke-width="1"/>
+        <path d="M6 -4 L12 0 L12 12 L6 8 Z" fill="#43a047" stroke="#333" stroke-width="1"/>
+      </g>
+    </g>
+    <symbol id="student-normal" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="54" r="4.5" fill="#333"/><circle cx="62" cy="54" r="4.5" fill="#333"/>
+      <circle cx="39.5" cy="52.5" r="1.4" fill="#fff"/><circle cx="63.5" cy="52.5" r="1.4" fill="#fff"/>
+      <path d="M44 62 L56 62 L50 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="student-surprise" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="37" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="37" cy="52" r="3.5" fill="#333"/>
+      <circle cx="63" cy="52" r="7.5" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="63" cy="52" r="3.5" fill="#333"/>
+      <path d="M43 63 L57 63 L50 66 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M44 67 L56 67 L50 74 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 26 l6 6 M8 38 l8 2 M88 26 l-6 6 M92 38 l-8 2" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="student-question" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M31 45 l12 2 M57 44 q6 -4 12 0" stroke="#333" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M45 64 L55 63 L51 69 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <text x="80" y="30" font-size="28" font-weight="900" fill="#1e88e5" stroke="#fff" stroke-width="1" font-family="Arial, sans-serif">?</text>
+    </symbol>
+    <symbol id="student-happy" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <path d="M32 56 q6 -8 12 0 M56 56 q6 -8 12 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M43 62 L57 62 Q50 74 43 62 Z" fill="#ff9800" stroke="#e65100" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M86 18 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z M12 30 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" fill="#ffca28" stroke="#f57f17" stroke-width=".8"/>
+    </symbol>
+    <symbol id="student-worry" viewBox="0 0 100 100">
+      <use href="#student-base"/>
+      <circle cx="38" cy="55" r="4" fill="#333"/><circle cx="62" cy="55" r="4" fill="#333"/>
+      <path d="M30 46 l12 -4 M70 46 l-12 -4" stroke="#333" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M43 66 q3.5 -3 7 0 q3.5 3 7 0" stroke="#e65100" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M80 34 q5 8 0 11 q-5 -3 0 -11 Z" fill="#81d4fa" stroke="#0288d1" stroke-width="1.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <div class="top-nav"><a class="home-btn" href="./index.html">🏠 トップページ（全話一覧）へ</a></div>
+  <nav class="pager-tabs" aria-label="ページ"></nav>
+
+  <!-- ############ 1 ページ目 ############ -->
+  <div class="page" id="p1" data-label="プロバイダーとは">
+  <header class="title">
+    <div class="series">ホー先生とピヨのやさしい AI×ネットワーク教室　第10話</div>
+    <h1>クラウドプロバイダー・クラウドNW・Terraform ってなに？
+      <small>〜AWS・Azure・GCP・OCI の違いと、オンプレとの決定的な差〜</small>
+    </h1>
+    <div class="heroes">
+      <svg><use href="#teacher-wink"/></svg>
+      <svg><use href="#student-question"/></svg>
+    </div>
+    <div class="source">全 4 ページ（1〜3 ページが漫画、4 ページ目が確認テスト全10問）。下の「次のページ」ボタンのほか、スマホは左右スワイプ、PC はキーボードの ← → でもめくれます。<br>そもそも「クラウドプロバイダー」とは何か、4大クラウド（AWS / Azure / GCP / Oracle）の特徴、マルチキャスト不可などオンプレとの決定的な差分、そして Terraform での統合管理を「平らな言葉」でまとめました。
+      <br><a class="portal-back" href="./index.html">← ホー先生とピヨ全話一覧（ポータル）へ戻る</a>
+    </div>
+  </header>
+
+  <section class="cast">
+    <div class="card teacher">
+      <svg><use href="#teacher-normal"/></svg>
+      <div>
+        <span class="role">先生役</span>
+        <h3>ホー先生</h3>
+        <p>オンプレもマルチクラウドも知り尽くすフクロウ。クラウド特有の「オンプレと違うクセ」をわかりやすく教える達人。今日の合言葉は「<b>大家さん・仮想の土地・共通の設計図</b>」。</p>
+        <div class="faces"><svg><use href="#teacher-normal"/></svg><svg><use href="#teacher-smile"/></svg><svg><use href="#teacher-wink"/></svg><svg><use href="#teacher-serious"/></svg></div>
+      </div>
+    </div>
+    <div class="card student">
+      <svg><use href="#student-normal"/></svg>
+      <div>
+        <span class="role">初心者役</span>
+        <h3>ピヨ</h3>
+        <p>オンプレのスイッチやルーターに慣れてきたひよこ。今度は AWS・Azure・GCP・Oracle Cloud が全部出てきて「クラウドプロバイダーって何？ オンプレと同じじゃないの？」と疑問がいっぱい。</p>
+        <div class="faces"><svg><use href="#student-normal"/></svg><svg><use href="#student-question"/></svg><svg><use href="#student-surprise"/></svg><svg><use href="#student-happy"/></svg><svg><use href="#student-worry"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== プロローグ ===== -->
+  <section class="chapter" id="prologue">
+    <div class="chapter-head"><span>プロローグ</span>そもそも「クラウドプロバイダー」って何のこと？</div>
+    <div class="panel">
+      <span class="koma">1コマ目</span>
+      <div class="narration">社内でマルチクラウド化が進み、AWS・Azure・GCP・OCI の名前が飛び交うようになった。</div>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">先生〜！ よく聞く<b>クラウドプロバイダー</b>って、そもそもどういう意味ですか？ インターネットのプロバイダー（ISP）とは違うんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">よい質問じゃ！ 「プロバイダー」は英語で<em>「提供してくれる人・事業者」</em>という意味じゃ。つまり<b>クラウドプロバイダー（CSP）</b>とは、巨大なデータセンターを持ち、サーバーやネットワークを必要な分だけ貸してくれる<em>「IT 設備の超巨大な大家さん」</em>のことじゃよ！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble shout">今日の合言葉：大家さん（プロバイダー）・仮想の土地（VPC等）・共通の設計図（Terraform）！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第1幕 ===== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-head"><span>第1幕</span>4大クラウドプロバイダー（AWS・Azure・GCP・OCI）の特徴</div>
+    <div class="panel">
+      <span class="koma">2コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">AWS・Azure・GCP・Oracle Cloud（OCI）って、どれも同じクラウドですよね？ どう違うんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">4社とも「仮想の土地（プライベートネットワーク）」を貸してくれる点は同じじゃが、<em>得意分野やネットワークの呼び方・設計思想</em>にそれぞれ個性があるんじゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">4大クラウドプロバイダーの特徴とネットワーク用語比較</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>プロバイダー</th><th>仮想NWの呼び方</th><th>専用線サービス</th><th class="hero">特徴・強み</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><b>AWS</b><br><small>(Amazon)</small></th><td><code>VPC</code></td><td>Direct Connect</td><td class="hero">世界最大シェア＆サービス数最多。Transit Gateway 等エコシステムが非常に豊富</td></tr>
+            <tr><th scope="row"><b>Azure</b><br><small>(Microsoft)</small></th><td><code>VNet</code></td><td>ExpressRoute</td><td class="hero">Entra ID (AD) や Microsoft 365 連携が最強。日本企業のエンタープライズ採用が多い</td></tr>
+            <tr><th scope="row"><b>GCP</b><br><small>(Google)</small></th><td><code>VPC</code><br><small>(グローバル)</small></td><td>Cloud Interconnect</td><td class="hero">VPC 自体が世界規模（グローバル）で跨げる独自設計。AI・データ分析・K8s に強い</td></tr>
+            <tr><th scope="row"><b>OCI</b><br><small>(Oracle)</small></th><td><code>VCN</code></td><td>FastConnect</td><td class="hero">Oracle DB や高性能ネットワークに強く、外向き通信（Egress）の料金が非常に安い</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 2 ページ目 ############ -->
+  <div class="page" id="p2" data-label="オンプレとの差分">
+  <div class="page-head"><span class="pg-no">2 / 4 ページ</span><b>オンプレとクラウド NW の決定的な差分</b><small>第2幕 マルチキャストが使えない！ LISP とトンネリング／第3幕 課金・専用線・L2の違い</small></div>
+
+  <!-- ===== 第2幕 ===== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-head"><span>第2幕</span>最大の落とし穴：クラウドでは「マルチキャスト」が使えない！</div>
+    <div class="panel">
+      <span class="koma">3コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-surprise"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">オンプレのネットワーク設計をそのままクラウドへ持って行ったら、なんか動かないって言われました！ 一番の差って何なんですか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-serious"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこが現場で一番ハマるポイントじゃ！ クラウドのネットワークは裏側がソフトウェア制御（SDN）で動いており、原則として<em>「L2 ブロードキャストやマルチキャスト（一斉同報）」がそのまま流せない</em>んじゃ！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">だからオンプレのやり方をそのまま使うのではなく、<b>トンネリング（IPsec / GRE / VXLAN / GENEVE）</b>で包んでユニキャスト（1対1）として運んだり、<b>LISP（Location/ID Separation Protocol）</b>のようなオーバーレイ技術、あるいは AWS Transit Gateway のマルチキャスト機能などで対応するんじゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">マルチキャスト・L2 制約への代表的なアプローチ</div>
+        <div class="modes">
+          <div class="mode opt-a">
+            <h4>🚇 トンネリング（オーバーレイ） <span class="eq">包んで運ぶ</span></h4>
+            GRE / VXLAN / GENEVE / IPsec などのトンネルで通信を包み、クラウドが通せるユニキャスト通信の上で仮想的に L2 やマルチキャストを再現する。
+          </div>
+          <div class="mode opt-b">
+            <h4>🧭 LISP / SD-WAN 連携 <span class="eq">宛先と場所を分離</span></h4>
+            <b>LISP</b>（ID＝端末の住所と、RLOC＝今の居場所を分離してマッピングサーバーで解決）やクラウドネイティブのハブ（Transit Gateway 等）を活用する。
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第3幕 ===== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-head"><span>第3幕</span>まだある！ オンプレとクラウド NW の 4 つの違い</div>
+    <div class="panel">
+      <span class="koma">4コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-question"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">マルチキャスト以外にも、オンプレと同じ感覚で設計すると危ない違いってありますか？</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-normal"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">大きく 4 つあるぞい！ 特に<b>「外へ出る通信にお金がかかる（Egress 課金）」</b>と<b>「予約 IP アドレス」</b>は知らないと設計ミスや予算オーバーにつながるんじゃ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">オンプレ NW vs クラウド NW の決定的な違いまとめ</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>観点</th><th>オンプレミス NW</th><th class="hero">クラウド NW（AWS / Azure / GCP / OCI）</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><b>マルチキャスト / L2</b></th><td>物理スイッチ上で普通に使える</td><td class="hero">原則不可。トンネリング（VXLAN/GRE等）・LISP・専用ハブ機能で対応</td></tr>
+            <tr><th scope="row"><b>通信の課金</b></th><td>機器と回線の固定費が中心</td><td class="hero"><b>Egress（外向き転送）や NAT ゲートウェイ、AZ 間通信で従量課金</b>が発生！</td></tr>
+            <tr><th scope="row"><b>通信制御の単位</b></th><td>VLAN や機器単位の ACL / FW</td><td class="hero"><b>セキュリティグループ</b>（仮想 NIC 単位のステートフル FW）やルートテーブルを API で制御</td></tr>
+            <tr><th scope="row"><b>使える IP 数</b></th><td>サブネットの先頭・末尾の 2 個が予約</td><td class="hero">クラウド側が <b>3〜5 個の IP を自動予約</b>（AWS/Azure は 5 個）するため少し多く見積もる</td></tr>
+            <tr><th scope="row"><b>オンプレとの接続</b></th><td>拠点間 VPN や閉域網</td><td class="hero">サイト間 VPN に加え、安定・高速な<b>専用線接続</b>（Direct Connect / ExpressRoute 等）を選択</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ############ 3 ページ目 ############ -->
+  <div class="page" id="p3" data-label="Terraformとまとめ">
+  <div class="page-head"><span class="pg-no">3 / 4 ページ</span><b>マルチクラウドを束ねる Terraform と翻訳表</b><small>第4幕 Terraform による統合管理／第5幕 セリフ翻訳表／まとめ</small></div>
+
+  <!-- ===== 第4幕 ===== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-head"><span>第4幕</span>Terraform ― 4大クラウドを 1 つの言葉で操る「共通の設計図」</div>
+    <div class="panel">
+      <span class="koma">5コマ目</span>
+      <div class="line student-line">
+        <div class="avatar"><svg class="face"><use href="#student-worry"/></svg><div class="who">ピヨ</div></div>
+        <div class="bubble">AWS も Azure も GCP も OCI も管理画面も用語もバラバラで、全部手作業でポチポチ設定するのは無理ですよ〜！</div>
+      </div>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">そこで大活躍するのが <b>Terraform（テラフォーム）</b> じゃ！ どのクラウドでも共通の設計図（コード）で書き、各クラウド専用の<b>「プロバイダー（翻訳プラグイン）」</b>を通して一括構築・変更できる IaC の王道ツールなんじゃよ！</div>
+      </div>
+
+      <div class="fig">
+        <div class="fig-title">状態と動作：Terraform × GitHub で安全にマルチクラウドを管理する</div>
+        <div class="sd">
+          <div class="st work"><span class="ic">📝</span><b>Terraform コード</b><small>VPC / VNet / VCN を<br>宣言的に記述</small></div>
+          <div class="act"><div class="verb">事前シミュレーション</div><div class="ar"></div><code>plan</code><div class="say">何が追加・削除されるか<br>PR 上で差分確認</div></div>
+          <div class="st pr"><span class="ic">👤</span><b>人の承認(HITL)</b><small><code>plan</code> 結果を見て<br>事故がないか確認</small></div>
+          <div class="act"><div class="verb">各クラウドへ反映</div><div class="ar"></div><code>apply</code><div class="say">プロバイダー経由で<br>API を自動実行</div></div>
+          <div class="st goal"><span class="ic">☁️</span><b>4大クラウド統一</b><small>AWS / Azure / GCP<br>/ OCI を一元管理！</small></div>
+        </div>
+        <div class="note">★ <b>Terraform の「プロバイダー」と「ステート（tfstate）」</b><br>・<b>プロバイダー</b>：Terraform が AWS や Azure、さらには Cisco 機器の API を叩くための翻訳プラグイン。<br>・<b>ステート（<code>tfstate</code>）</b>：いまクラウドに何が作ってあるかを記録する管理台帳。チームでは S3 等のリモート領域にロック付きで共有します。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 第5幕 ===== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-head"><span>第5幕</span>クラウド NW 会議の「よくあるセリフ」翻訳表</div>
+    <div class="panel">
+      <span class="koma">6コマ目</span>
+      <div class="fig">
+        <div class="fig-title">クラウドネットワークセリフ翻訳表（第10話編）</div>
+        <div class="tbl-scroll">
+        <table class="cmp">
+          <thead><tr><th>会議や設計書のセリフ</th><th class="hero">平らな言葉に翻訳すると？</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">「クラウドではマルチキャストが通らないのでトンネルを張ろう」</th><td class="hero">一斉同報が使えないので、GRE / VXLAN / LISP 等で包んで仮想的に通そう</td></tr>
+            <tr><th scope="row">「Egress 課金が膨らむから構成を見直そう」</th><td class="hero">クラウドから外へ出るデータ転送量でお金がかさむので、経路やキャッシュを工夫しよう</td></tr>
+            <tr><th scope="row">「AWS と Azure を Terraform でマルチクラウド管理しよう」</th><td class="hero">画面ポチポチをやめ、共通コード＋プロバイダーで複数クラウドを Git 管理しよう</td></tr>
+            <tr><th scope="row">「PR で <code>terraform plan</code> の結果を確認して」</th><td class="hero">本番へ反映する前に、どの資源が作られて何が消えるか事前シミュレーションを見て承認して</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== まとめ ===== -->
+  <section class="summary" id="summary">
+    <h2><svg><use href="#student-happy"/></svg>ピヨの今日のまとめノート</h2>
+    <ol>
+      <li><b>クラウドプロバイダー</b>は IT 設備を貸してくれる「大家さん」。AWS・Azure・GCP・OCI の4大クラウドにはそれぞれ得意分野と用語（VPC / VNet / VCN）がある。</li>
+      <li>クラウド NW は原則<b>マルチキャスト・L2 ブロードキャストが使えない</b>ため、<b>トンネリング（VXLAN / GRE / IPsec）や LISP</b>、専用ハブ機能で対応する。</li>
+      <li>ほかにも <b>Egress（外向き）課金</b>、<b>予約 IP 数（3〜5個）</b>、<b>セキュリティグループ</b>、<b>専用線接続</b>などオンプレとの違いを押さえることが重要。</li>
+      <li><b>Terraform</b> を使えば、複数クラウドを共通の設計図コードで統合管理でき、<code>plan</code> で事前確認してから安全に <code>apply</code> できる！</li>
+    </ol>
+    <div class="hanamaru">💮 はなまる！　―― 第10話 おしまい ――</div>
+  </section>
+  </div>
+
+  <!-- ############ 4 ページ目 ############ -->
+  <div class="page" id="p4" data-label="確認テスト">
+  <div class="page-head"><span class="pg-no">4 / 4 ページ</span><b>確認テスト</b><small>全10問。選んだ瞬間に正解・不正解と解説がわかります</small></div>
+
+  <section class="quiz" id="quiz">
+    <div class="panel quiz-intro">
+      <span class="koma">テスト</span>
+      <div class="line teacher-line">
+        <div class="avatar"><svg class="face"><use href="#teacher-wink"/></svg><div class="who">ホー先生</div></div>
+        <div class="bubble">さあピヨ、第10話の仕上げテストじゃ！ 4大クラウドとオンプレとの違い、Terraform を全10問で確認じゃぞい。</div>
+      </div>
+    </div>
+
+    <div class="score-board" aria-live="polite">
+      <span>回答 <b class="sb-done">0</b> / 10</span>
+      <span>正解 <b class="sb-ok">0</b></span>
+      <span class="bar"><i></i></span>
+      <button type="button" class="quiz-reset">最初からやり直す</button>
+    </div>
+
+    <div class="q" data-q="1">
+      <div class="q-head"><span class="q-no">Q1</span><span class="q-from">プロローグ</span></div>
+      <div class="q-text">「クラウドプロバイダー（CSP）」とは、平らな言葉で言うと何のこと？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>巨大なデータセンターを持ち、サーバーやネットワークを必要な分だけ貸してくれる「IT 設備の大家さん」</button>
+        <button type="button" class="choice" data-key="B">自宅の Wi-Fi ルーターの電源アダプター</button>
+        <button type="button" class="choice" data-key="C">パソコンの画面保護フィルム</button>
+        <button type="button" class="choice" data-key="D">天気予報を配信するアプリ</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>AWS・Azure・GCP・OCI のようにクラウド設備を提供してくれる事業者がクラウドプロバイダーじゃ。<br><a href="#prologue">→ プロローグを読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="2">
+      <div class="q-head"><span class="q-no">Q2</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">4大クラウドの「仮想ネットワークの呼び方」として正しい組み合わせはどれ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>AWS/GCP＝VPC、Azure＝VNet、OCI(Oracle)＝VCN</button>
+        <button type="button" class="choice" data-key="B">4社すべて「LANケーブル」と呼ぶ</button>
+        <button type="button" class="choice" data-key="C">AWS＝VCN、Oracle＝VNet、Azure＝VPC</button>
+        <button type="button" class="choice" data-key="D">クラウドには仮想ネットワークという概念がない</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>名前は少しずつ違うが、どれも「クラウド上に借りる自分専用の仮想ネットワーク空間」じゃよ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="3">
+      <div class="q-head"><span class="q-no">Q3</span><span class="q-from">第1幕</span></div>
+      <div class="q-text">GCP（Google Cloud）の VPC が他社と比べて特徴的な点は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">1つの部屋でしか使えない</button>
+        <button type="button" class="choice" data-key="B" data-correct>VPC 自体がリージョンを跨ぐ「グローバル」なリソースとして設計されている</button>
+        <button type="button" class="choice" data-key="C">IP アドレスを使わない</button>
+        <button type="button" class="choice" data-key="D">Windows 端末からしか接続できない</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>GCP はグローバル VPC というユニークな設計思想を持っておるんじゃ。<br><a href="#ch1">→ 第1幕を読み返す（1 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="4">
+      <div class="q-head"><span class="q-no">Q4</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">オンプレと比べたときのクラウド NW の大きな制約として正しいものは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>原則として L2 ブロードキャストやマルチキャスト（一斉同報）がそのまま流せない</button>
+        <button type="button" class="choice" data-key="B">HTTP や HTTPS の通信が一切できない</button>
+        <button type="button" class="choice" data-key="C">1つのクラウドにサーバーは1台しか置けない</button>
+        <button type="button" class="choice" data-key="D">夜10時以降はネットワークが止まる</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>オンプレと同じ感覚でマルチキャスト前提の設計を持ち込むと動かないのが定番の落とし穴じゃ！<br><a href="#ch2">→ 第2幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="5">
+      <div class="q-head"><span class="q-no">Q5</span><span class="q-from">第2幕</span></div>
+      <div class="q-text">クラウド NW でマルチキャストや L2 延伸が必要なときに使われる代表的な対応技術は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">紙のファックス送信</button>
+        <button type="button" class="choice" data-key="B" data-correct>トンネリング（VXLAN / GRE / IPsec / GENEVE）や LISP、クラウドのハブ機能</button>
+        <button type="button" class="choice" data-key="C">Bluetooth ペアリング</button>
+        <button type="button" class="choice" data-key="D">USB メモリの郵送</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>ユニキャストの上を包んで運ぶトンネリングや、宛先と居場所を分離する LISP などのオーバーレイ技術で乗り越えるんじゃ。<br><a href="#ch2">→ 第2幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="6">
+      <div class="q-head"><span class="q-no">Q6</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">クラウド NW 設計でコスト面から特に注意すべき「Egress（イグレス）課金」とは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>クラウドから外部（インターネットや別リージョン等）へデータを送り出す転送量に応じた従量課金</button>
+        <button type="button" class="choice" data-key="B">クラウド管理画面にログインするたびにかかる入場料</button>
+        <button type="button" class="choice" data-key="C">サーバーの電源を切ったときにかかる罰金</button>
+        <button type="button" class="choice" data-key="D">YAML ファイルを保存するたびの手数料</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>「入る（Ingress）は無料、出る（Egress）は有料」が多いのがクラウド課金の特徴じゃ！（OCI は Egress が安いのも強みじゃよ）<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="7">
+      <div class="q-head"><span class="q-no">Q7</span><span class="q-from">第3幕</span></div>
+      <div class="q-text">クラウドでサブネットを設計するとき、オンプレより少し広めに見積もる理由は？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A">クラウドの IP アドレスは文字数が長いから</button>
+        <button type="button" class="choice" data-key="B" data-correct>クラウド側が管理用に 3〜5 個の IP アドレスを自動予約するため</button>
+        <button type="button" class="choice" data-key="C">偶数番号の IP しか使えないから</button>
+        <button type="button" class="choice" data-key="D">毎日 IP アドレスが減っていくから</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>AWS や Azure では 1 サブネットあたり 5 個の IP が予約されるから、ギリギリ設計にしないのがコツじゃ。<br><a href="#ch3">→ 第3幕を読み返す（2 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="8">
+      <div class="q-head"><span class="q-no">Q8</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">AWS・Azure・GCP・OCI など複数クラウドのネットワークを共通のコードで統合管理できる代表的なツールは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>Terraform</button>
+        <button type="button" class="choice" data-key="B">Excel</button>
+        <button type="button" class="choice" data-key="C">RADIUS</button>
+        <button type="button" class="choice" data-key="D">Syslog</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>各クラウド向けの「プロバイダー（翻訳プラグイン）」を切り替えて統合管理できるのが Terraform の強みじゃ！<br><a href="#ch4">→ 第4幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="9">
+      <div class="q-head"><span class="q-no">Q9</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">Terraform で本番環境へ反映（<code>apply</code>）する前に、何が追加・変更・削除されるかを確認するコマンドは？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A"><code>terraform delete</code></button>
+        <button type="button" class="choice" data-key="B" data-correct><code>terraform plan</code></button>
+        <button type="button" class="choice" data-key="C"><code>terraform push</code></button>
+        <button type="button" class="choice" data-key="D"><code>terraform reboot</code></button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span>PR 上で <code>plan</code> の差分をレビューしてから <code>apply</code> するのが安全な GitOps 運用じゃよ。<br><a href="#ch4">→ 第4幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="q" data-q="10">
+      <div class="q-head"><span class="q-no">Q10</span><span class="q-from">第4幕</span></div>
+      <div class="q-text">Terraform が「いまクラウド上に何が作られているか」を記録しておく管理台帳ファイルを何と呼ぶ？</div>
+      <div class="choices">
+        <button type="button" class="choice" data-key="A" data-correct>ステートファイル（<code>tfstate</code>）</button>
+        <button type="button" class="choice" data-key="B">ルート証明書</button>
+        <button type="button" class="choice" data-key="C">Dockerfile</button>
+        <button type="button" class="choice" data-key="D">README.md</button>
+      </div>
+      <div class="feedback"><div class="line teacher-line" style="width:100%;margin:0"><div class="avatar"><svg class="face"><use href="#teacher-smile"/></svg><div class="who">ホー先生</div></div><div class="bubble"><span class="verdict"></span><code>tfstate</code> はチーム開発では S3 等の共有リモートストレージへロック付きで安全に保管するのが鉄則じゃ！<br><a href="#ch4">→ 第4幕を読み返す（3 ページ目）</a></div></div></div>
+    </div>
+
+    <div class="result">
+      <svg class="result-face"><use href="#student-happy"/></svg>
+      <div class="big"><span class="r-score">0</span> / 10 問正解！</div>
+      <p class="msg"></p>
+      <ul class="r-miss"></ul>
+      <button type="button" class="quiz-reset">もう一度挑戦する</button>
+    </div>
+  </section>
+
+  <section class="appendix">
+    <h2>📖 クラウドネットワーク・Terraform 早見表</h2>
+    <div class="tbl-scroll">
+    <table class="cmp">
+      <thead><tr><th>用語</th><th>種類</th><th>平らな言葉での意味</th><th class="hero">例え・キーワード</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">クラウドプロバイダー</th><td>事業者</td><td>サーバーや NW を貸し出すクラウド提供事業者（AWS/Azure/GCP/OCI）</td><td class="hero">IT 設備の超巨大な大家さん</td></tr>
+        <tr><th scope="row">VPC / VNet / VCN</th><td>仮想NW</td><td>クラウド上に借りる自分専用のプライベート空間</td><td class="hero">クラウド上の仮想の土地</td></tr>
+        <tr><th scope="row">トンネリング / LISP</th><td>技術</td><td>マルチキャスト不可のクラウド上で通信を包んで運ぶオーバーレイ技術</td><td class="hero">ユニキャストで包んで届ける</td></tr>
+        <tr><th scope="row">Egress 課金</th><td>料金</td><td>クラウドから外へ出るデータ転送量にかかる従量課金</td><td class="hero">外向き通信の通行料</td></tr>
+        <tr><th scope="row">Terraform</th><td>IaC ツール</td><td>複数クラウドを共通の設計図コードで統合管理するツール</td><td class="hero">マルチクラウド共通の設計図</td></tr>
+        <tr><th scope="row">plan / apply / tfstate</th><td>運用</td><td>事前シミュレーション / 本番反映 / 現状の管理台帳</td><td class="hero">必ず plan 確認してから apply</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h4>この教材について</h4>
+    <ul>
+      <li>ホー先生とピヨのやさしい解説シリーズ第10話。クラウドプロバイダー（AWS / Azure / GCP / OCI）・オンプレとの差分・Terraform を「平らな言葉」で構成した単一 HTML 教材です。</li>
+      <li><a href="./index.html">ポータル（全話一覧）へ戻る</a> ／ 社内勉強会やチーム展開に自由にご活用ください。</li>
+    </ul>
+  </footer>
+  </div>
+
+  <nav class="pager-foot" aria-label="ページ送り"></nav>
+  <div class="swipe-hint">画面を左右にスワイプしてもページをめくれます</div>
+  <div class="top-nav-foot"><a class="home-btn" href="./index.html">🏠 トップページ（全話一覧）へ戻る</a></div>
+  <div class="view-switch">表示：<button type="button" data-view="mobile">スマホ用</button>｜<button type="button" data-view="pc">PC 用</button></div>
+</div>
+<script>
+(() => {
+  const pages = [...document.querySelectorAll('.page')];
+  const subs = { p1: 'プロローグ〜第2幕', p2: '第3〜4幕', p3: '第5〜6幕・まとめ', p4: '10問＋早見表' };
+  const tabs = document.querySelector('.pager-tabs');
+  const foot = document.querySelector('.pager-foot');
+  let current = 0;
+
+  document.querySelectorAll('table.cmp').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((cell, i) => { if (cell.tagName === 'TD') cell.dataset.label = heads[i] || ''; });
+    });
+  });
+
+  const setTabsHeight = () => document.documentElement.style.setProperty('--tabs-h', `${tabs.offsetHeight}px`);
+  window.addEventListener('resize', setTabsHeight);
+
+  document.querySelectorAll('.view-switch button').forEach((b) => b.addEventListener('click', () => {
+    window.__mangaView.set(b.dataset.view);
+    setTabsHeight();
+  }));
+
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.graph-wrap, pre, .tbl-scroll, .choices')) { touch = null; return; }
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    const quick = Date.now() - touch.t < 600;
+    touch = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx < 0 && pages[current + 1]) go(pages[current + 1].id);
+    if (dx > 0 && pages[current - 1]) go(pages[current - 1].id);
+  }, { passive: true });
+
+  pages.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.go = p.id;
+    if (p.id === 'p4') b.classList.add('quiz-tab');
+    b.innerHTML = `${i + 1}. ${p.dataset.label}<small>${subs[p.id]}</small>`;
+    tabs.appendChild(b);
+  });
+  foot.innerHTML = '<button type="button" class="prev"></button><span class="count"></span><button type="button" class="next"></button>';
+  const prevBtn = foot.querySelector('.prev');
+  const nextBtn = foot.querySelector('.next');
+
+  function show(index) {
+    current = index;
+    pages.forEach((p, i) => p.classList.toggle('active', i === index));
+    tabs.querySelectorAll('button').forEach((b, i) => {
+      if (i === index) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    prevBtn.disabled = !prev;
+    nextBtn.disabled = !next;
+    if (prev) prevBtn.innerHTML = `← 前のページ<small>${index}. ${prev.dataset.label}</small>`;
+    if (next) nextBtn.innerHTML = `次のページ →<small>${index + 2}. ${next.dataset.label}</small>`;
+    foot.querySelector('.count').textContent = `${index + 1} / ${pages.length}`;
+  }
+
+  function go(id, push = true) {
+    const target = document.getElementById(id);
+    const page = target && (target.classList.contains('page') ? target : target.closest('.page'));
+    if (!page) { show(0); return; }
+    const changed = pages.indexOf(page) !== current || !page.classList.contains('active');
+    show(pages.indexOf(page));
+    if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+    requestAnimationFrame(() => {
+      if (target === page) window.scrollTo({ top: 0, behavior: changed ? 'auto' : 'smooth' });
+      else target.scrollIntoView({ behavior: changed ? 'auto' : 'smooth', block: 'start' });
+    });
+  }
+
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  prevBtn.addEventListener('click', () => go(pages[current - 1].id));
+  nextBtn.addEventListener('click', () => go(pages[current + 1].id));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    e.preventDefault();
+    go(a.getAttribute('href').slice(1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' && pages[current + 1]) go(pages[current + 1].id);
+    if (e.key === 'ArrowLeft' && pages[current - 1]) go(pages[current - 1].id);
+  });
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || 'p1', false));
+  go(location.hash.slice(1) || 'p1', false);
+  setTabsHeight();
+
+  /* ---------- 確認テスト ---------- */
+  const quiz = document.getElementById('quiz');
+  const questions = [...quiz.querySelectorAll('.q')];
+  const result = quiz.querySelector('.result');
+
+  function updateScore() {
+    const done = questions.filter((q) => q.classList.contains('answered')).length;
+    const ok = questions.filter((q) => q.classList.contains('ok')).length;
+    quiz.querySelector('.sb-done').textContent = done;
+    quiz.querySelector('.sb-ok').textContent = ok;
+    quiz.querySelector('.score-board .bar i').style.width = `${(done / questions.length) * 100}%`;
+    if (done < questions.length) { result.classList.remove('show'); return; }
+
+    quiz.querySelector('.r-score').textContent = ok;
+    const face = quiz.querySelector('.result-face use');
+    let msg;
+    if (ok === questions.length) { msg = '全問正解！ もうクラウドプロバイダーもオンプレとの差分も Terraform もばっちりじゃな！ 全10話制覇、はなまるじゃ！'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 7) { msg = 'よくできました！ まちがえたところだけ読み返せば完ぺきじゃ。'; face.setAttribute('href', '#student-happy'); }
+    else if (ok >= 4) { msg = 'あと一歩！ 下の幕を読み返して、もう一度挑戦してみよう。'; face.setAttribute('href', '#student-question'); }
+    else { msg = 'だいじょうぶ、最初はみんなこうじゃ。1 ページ目からゆっくりめくってみよう。'; face.setAttribute('href', '#student-worry'); }
+    quiz.querySelector('.result .msg').textContent = msg;
+
+    const miss = quiz.querySelector('.r-miss');
+    miss.innerHTML = '';
+    questions.filter((q) => q.classList.contains('ng')).forEach((q) => {
+      const link = q.querySelector('.feedback a');
+      const li = document.createElement('li');
+      li.innerHTML = `${q.querySelector('.q-no').textContent}（${q.querySelector('.q-from').textContent}） <a href="${link.getAttribute('href')}">${link.textContent.replace('→ ', '')}</a>`;
+      miss.appendChild(li);
+    });
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  questions.forEach((q) => {
+    q.querySelector('.choices').addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || q.classList.contains('answered')) return;
+      const isOk = btn.hasAttribute('data-correct');
+      const right = q.querySelector('.choice[data-correct]');
+      q.querySelectorAll('.choice').forEach((c) => {
+        c.disabled = true;
+        if (c === right) c.classList.add('correct');
+        else if (c === btn) c.classList.add('wrong');
+        else c.classList.add('dim');
+      });
+      q.classList.add('answered', isOk ? 'ok' : 'ng');
+      q.querySelector('.verdict').textContent = isOk ? '正解！' : `おしい！ 正解は ${right.dataset.key}。`;
+      q.querySelector('.feedback .face use').setAttribute('href', isOk ? '#teacher-smile' : '#teacher-serious');
+      updateScore();
+    });
+  });
+
+  quiz.querySelectorAll('.quiz-reset').forEach((b) => b.addEventListener('click', () => {
+    questions.forEach((q) => {
+      q.classList.remove('answered', 'ok', 'ng');
+      q.querySelectorAll('.choice').forEach((c) => { c.disabled = false; c.classList.remove('correct', 'wrong', 'dim'); });
+    });
+    updateScore();
+    go('quiz');
+  }));
+})();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ AIエージェントと一緒にネットワーク運用やチーム開発を進
 
 ## 🌐 ブラウザでそのまま読む（GitHub Pages）
 
-- **ポータル（全8話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/
+- **ポータル（全10話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/
 - **第1話（Git / GitHub）**: https://koheiyamashita1.github.io/ho-piyo-manga/github-terms-manga.html
 - **第2話（YAML / JSON / CI/CD）**: https://koheiyamashita1.github.io/ho-piyo-manga/nac-terms-manga.html
 - **第3話（API / Webhook / MCP）**: https://koheiyamashita1.github.io/ho-piyo-manga/mcp-api-manga.html
@@ -13,5 +13,7 @@ AIエージェントと一緒にネットワーク運用やチーム開発を進
 - **第6話（設計・GitOps）**: https://koheiyamashita1.github.io/ho-piyo-manga/sot-gitops-manga.html
 - **第7話（セキュリティ）**: https://koheiyamashita1.github.io/ho-piyo-manga/zero-trust-sase-manga.html
 - **第8話（コンテナ・クラウド）**: https://koheiyamashita1.github.io/ho-piyo-manga/container-k8s-manga.html
+- **第9話（TLS・証明書）**: https://koheiyamashita1.github.io/ho-piyo-manga/tls-cert-manga.html
+- **第10話（クラウドNW）**: https://koheiyamashita1.github.io/ho-piyo-manga/cloud-network-manga.html
 
 外部ライブラリなしの単一HTMLファイルなので、PC・スマホどちらでもそのまま開いて読めます。社内勉強会やオンボーディングにぜひご自由にご活用ください！
