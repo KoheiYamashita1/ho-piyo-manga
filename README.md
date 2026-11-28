@@ -2,6 +2,11 @@
 
 AIエージェントと一緒にネットワーク運用やチーム開発を進めるための基礎用語を、**「平らな言葉」＋漫画＋10問クイズ**で学べる単一HTML教材集です。
 
+## 🎬 YouTube 動画版（日本語音声＋図解解説）
+
+- **全10話 再生リスト**: https://www.youtube.com/playlist?list=PLNl2a7nFBdXs
+- **YouTube チャンネル**: https://www.youtube.com/@ho-piyo-classroom
+
 ## 🌐 ブラウザでそのまま読む（GitHub Pages）
 
 - **ポータル（全10話一覧）**: https://koheiyamashita1.github.io/ho-piyo-manga/

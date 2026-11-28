@@ -69,6 +69,20 @@
   .ep h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.35; }
   .ep p { margin: 0 0 10px; font-size: 14px; color: #444; }
   .ep .cta { font-size: 13.5px; font-weight: 800; color: #1565c0; }
+  .yt-bar {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    margin-top: 16px;
+  }
+  .yt-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    text-decoration: none; font-size: 14px; font-weight: 800;
+    padding: 9px 18px; border-radius: 999px;
+    border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+    transition: transform .12s, box-shadow .12s;
+  }
+  .yt-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+  .yt-btn.primary { background: #e53935; color: #fff; }
+  .yt-btn.secondary { background: #fff; color: var(--ink); }
   footer { margin-top: 32px; text-align: center; font-size: 12.5px; color: #666; }
 </style>
 </head>
@@ -184,6 +198,10 @@
         <svg><use href="#student-happy"/></svg>
       </div>
       <p>AIエージェントと一緒にネットワーク運用やチーム開発を進めるための基礎用語を、スキマ時間で楽しく学べる単一HTML漫画教材シリーズです（PC・スマホ対応）。</p>
+      <div class="yt-bar">
+        <a class="yt-btn primary" href="https://www.youtube.com/playlist?list=PLNl2a7nFBdXs" target="_blank" rel="noopener">🎬 YouTube 動画版（全10話 再生リスト）</a>
+        <a class="yt-btn secondary" href="https://www.youtube.com/@ho-piyo-classroom" target="_blank" rel="noopener">🦉 YouTube チャンネルを見る</a>
+      </div>
     </div>
   </header>
 
